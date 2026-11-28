@@ -21,7 +21,7 @@ function Page({ ayahs, n, width }) {
           <Text style={st.headTxt}>{Q.surahs[ayahs[0][0] - 1][0]}</Text>
           <Text style={st.headTxt}>الجزء {ar(ayahs[0][2])}</Text>
         </View>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 32, paddingVertical: 16 }}>
+        <ScrollView contentContainerStyle={{ paddingVertical: 10 }}>
           {groups.map((g, i) => (
             <View key={i}>
               {g.s && <Text style={st.surah}>{Q.surahs[g.s - 1][0]}</Text>}
@@ -65,8 +65,8 @@ export default function App() {
 
 const st = StyleSheet.create({
   page: { paddingHorizontal: 24, paddingVertical: 24 },
-  frame: { flex: 1, borderWidth: 3, borderColor: '#8b6b2e', borderRadius: 6, backgroundColor: '#fffaf0', padding: 10, outlineColor: '#c9a85c' },
-  head: { flexDirection: 'row-reverse', justifyContent: 'space-between', paddingHorizontal: 10, borderBottomWidth: 1, borderColor: '#c9a85c' },
+  frame: { flex: 1 },
+  head: { flexDirection: 'row-reverse', justifyContent: 'space-between', borderBottomWidth: 1, borderColor: '#c9a85c' },
   headTxt: { fontFamily: F, fontSize: 16, color: '#8b6b2e', paddingTop: 4 },
   surah: { fontFamily: F, fontSize: 22, textAlign: 'center', color: '#5b3d0a', backgroundColor: '#efe0b9', borderWidth: 2, borderColor: '#8b6b2e', borderRadius: 4, marginVertical: 8 },
   basmala: { fontFamily: F, fontSize: 22, textAlign: 'center', color: '#222' },
