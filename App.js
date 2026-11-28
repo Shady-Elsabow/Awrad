@@ -135,7 +135,7 @@ function App() {
     setModal(null); cont.current = null; play(from, to, Math.max(1, rep.ayah), Math.max(1, rep.range));
   });
   const toggleAudio = safe(() => {
-    if (cfg.audio) { pl.pause(); pl.clear(); pl.setActiveForLockScreen(false); tracks.current = []; cont.current = null; }
+    if (cfg.audio) { pl.pause(); pl.clear(); tracks.current = []; cont.current = null; } // never deactivate lock screen: see player.js
     update({ audio: !cfg.audio });
   });
   const skip = (d) => { // next/previous ayah; if it is not in the playlist, start playing from it

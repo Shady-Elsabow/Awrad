@@ -28,13 +28,19 @@ export function buildTracks(folder, from, to, ayahRep, rangeRep) {
   return out;
 }
 
+let lockScreenOn = false;
 export async function startPlaylist(pl, tracks, title) {
   await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' });
   pl.clear();
   tracks.forEach((t) => pl.add({ uri: t.uri }));
   pl.skipTo(0);
   pl.play();
-  pl.setActiveForLockScreen(true, { title, artist: 'مصحف أوراد' }, { showNextTrack: true, showPreviousTrack: true });
+  // Activate lock-screen controls ONCE per app run. expo-audio (Android) builds a new MediaSession with the
+  // same ID on every activation without removing the old one, and Android throws "Session ID should be
+  // unique" on the main thread, which kills the app. Later playlists only update the metadata.
+  if (!lockScreenOn) pl.setActiveForLockScreen(true, { title, artist: 'مصحف أوراد' }, { showNextTrack: true, showPreviousTrack: true });
+  else pl.updateLockScreenMetadata({ title, artist: 'مصحف أوراد' });
+  lockScreenOn = true;
 }
 
 
