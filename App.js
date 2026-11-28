@@ -11,22 +11,26 @@ import { ALL, indexOf, buildTracks, startPlaylist, downloadAll, deleteDownload, 
 const ar = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const F = 'AmiriQuran_400Regular';
 const surahEnd = (k) => { let e = k; while (ALL[e + 1]?.s === ALL[k].s) e++; return e; };
+const COUNT = Q.surahs.map((_, i) => ALL.filter((x) => x.s === i + 1).length);
 const START = Q.pages.reduce((acc, p, i) => [...acc, acc[i] + p.length], [0]);
-const DEFAULT = { mode: 'comfort', reciter: 'Alafasy_64kbps', reciterName: 'Alafasy', downloaded: {} };
+const DEFAULT = { audio: false, mode: 'comfort', reciter: 'Alafasy_64kbps', reciterName: 'Alafasy', downloaded: {} };
 
 function Page({ ayahs, n, width, height, fit, cur, onAyah }) {
   const [fs, setFs] = useState(22);
   const [H, setH] = useState(0);
-  const [h, seth] = useState(0);
-  useEffect(() => { if (fit && H && h > H) setFs((f) => f * Math.sqrt(H / h) * 0.97); }, [H, h]);
+  const [m, setM] = useState(null); // measured content: { h, f: font size it was measured at }
   const groups = [];
   ayahs.forEach(([s, a, , t], i) => {
     if (a === 1 || !groups.length) groups.push({ s: a === 1 && s, items: [] });
     groups[groups.length - 1].items.push({ k: START[n - 1] + i, a, t });
   });
+  // Fit mode: estimate the font size from text amount, then shrink further if it still overflows.
+  const chars = ayahs.reduce((n, x) => n + x[3].length + 6, 0) + 180 * groups.filter((g) => g.s).length;
+  useEffect(() => { if (fit && H && m && m.f === fs && m.h > H) setFs(m.f * Math.sqrt(H / m.h) * 0.97); }, [H, m]);
+  useEffect(() => { if (fit && H) setFs(Math.min(22, Math.sqrt(((width - 48) * H) / (0.58 * chars)))); }, [H]);
   const txt = { fontSize: fs, lineHeight: fs * 2.1 };
   const body = (
-    <View onLayout={(e) => seth(e.nativeEvent.layout.height)}>
+    <View onLayout={(e) => setM({ h: e.nativeEvent.layout.height, f: fs })}>
       {groups.map((g, i) => (
         <View key={i}>
           {g.s && <Text style={[st.surah, { fontSize: fs }]}>{Q.surahs[g.s - 1][0]}</Text>}
@@ -55,9 +59,10 @@ function Page({ ayahs, n, width, height, fit, cur, onAyah }) {
 }
 
 const Btn = ({ t, on, style }) => <Pressable onPress={on} style={[st.btn, style]}><Text style={st.btnTxt}>{t}</Text></Pressable>;
-const Num = ({ label, v, set }) => (
+const Ico = ({ n, on }) => <Pressable onPress={on} style={st.btn}><MaterialIcons name={n} size={24} color="#fff" /></Pressable>;
+const Num = ({ label, v, set, max = 999 }) => (
   <View style={st.field}><Text style={st.rowTxt}>{label}</Text>
-    <TextInput style={st.input} keyboardType="numeric" value={String(v)} onChangeText={(x) => set(parseInt(x) || 0)} /></View>
+    <TextInput style={st.input} keyboardType="numeric" value={String(v)} onChangeText={(x) => set(Math.min(max, parseInt(x) || 0))} /></View>
 );
 
 export default function App() {
@@ -68,6 +73,7 @@ export default function App() {
   const [rep, setRep] = useState({ fs: 1, fa: 1, ts: 1, ta: 7, ayah: 1, range: 1 });
   const [dl, setDl] = useState(null); // download progress 0..1
   const [listH, setListH] = useState(0);
+  const [pick, setPick] = useState(null); // 'fs' | 'ts': which surah the picker sets
   const cancel = useRef(false);
   const tracks = useRef([]);
   const cont = useRef(null); // continuous mode: next ayah index to append
@@ -102,6 +108,7 @@ export default function App() {
     startPlaylist(pl, tracks.current, Q.surahs[s - 1][0]);
   };
   const onAyah = (k) => {
+    if (!cfg.audio) return;
     const { s, a } = ALL[k];
     const end = surahEnd(k);
     setRep((r) => ({ ...r, fs: s, fa: a, ts: s, ta: ALL[end].a }));
@@ -112,6 +119,10 @@ export default function App() {
     const from = indexOf(rep.fs, rep.fa), to = indexOf(rep.ts, rep.ta);
     if (from < 0 || to < from) return alert('نطاق الآيات غير صحيح');
     setModal(null); cont.current = null; play(from, to, Math.max(1, rep.ayah), Math.max(1, rep.range));
+  };
+  const toggleAudio = () => {
+    if (cfg.audio) { pl.pause(); pl.clear(); pl.setActiveForLockScreen(false); tracks.current = []; cont.current = null; }
+    update({ audio: !cfg.audio });
   };
   const skip = (d) => { // jump to the next/previous different ayah
     let i = status.currentIndex;
@@ -139,10 +150,13 @@ export default function App() {
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         renderItem={({ item, index: i }) => <Page ayahs={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={cur} onAyah={onAyah} />} />
       <View style={st.player}>
-          <Btn t="⏭" on={() => skip(1)} />
-          <Btn t={status.playing ? '⏸' : '▶'} on={() => (status.playing ? pl.pause() : status.trackCount ? pl.play() : onAyah(START[page.current]))} />
-          <Btn t="⏮" on={() => skip(-1)} />
-          <Pressable onPress={() => setModal('repeat')} style={st.btn}><MaterialIcons name="repeat" size={22} color="#fff" /></Pressable>
+        <Pressable style={st.hp} onPress={toggleAudio}><MaterialIcons name={cfg.audio ? 'headset' : 'headset-off'} size={28} color="#fff" /></Pressable>
+        {cfg.audio && <>
+          <Ico n="skip-next" on={() => skip(1)} />
+          <Ico n={status.playing ? 'pause' : 'play-arrow'} on={() => (status.playing ? pl.pause() : status.trackCount ? pl.play() : onAyah(START[page.current]))} />
+          <Ico n="skip-previous" on={() => skip(-1)} />
+          <Ico n="repeat" on={() => setModal('repeat')} />
+        </>}
       </View>
 
       <Modal visible={modal === 'index'} onRequestClose={() => setModal(null)}>
@@ -159,17 +173,30 @@ export default function App() {
         <SafeAreaProvider><SafeAreaView style={st.modal}><ScrollView contentContainerStyle={{ padding: 16 }}>
           <Text style={st.title}>إعدادات التكرار</Text>
           <Text style={st.sub}>من</Text>
-          <Num label="رقم السورة" v={rep.fs} set={(v) => setRep({ ...rep, fs: v })} />
-          <Num label="رقم الآية" v={rep.fa} set={(v) => setRep({ ...rep, fa: v })} />
+          <Pressable style={st.field} onPress={() => setPick('fs')}><Text style={st.rowTxt}>السورة</Text><Text style={st.pickTxt}>{Q.surahs[rep.fs - 1][0]} ▾</Text></Pressable>
+          <Num label={`الآية (١ - ${ar(COUNT[rep.fs - 1])})`} v={rep.fa} max={COUNT[rep.fs - 1]} set={(v) => setRep({ ...rep, fa: v })} />
           <Text style={st.sub}>إلى</Text>
-          <Num label="رقم السورة" v={rep.ts} set={(v) => setRep({ ...rep, ts: v })} />
-          <Num label="رقم الآية" v={rep.ta} set={(v) => setRep({ ...rep, ta: v })} />
+          <Pressable style={st.field} onPress={() => setPick('ts')}><Text style={st.rowTxt}>السورة</Text><Text style={st.pickTxt}>{Q.surahs[rep.ts - 1][0]} ▾</Text></Pressable>
+          <Num label={`الآية (١ - ${ar(COUNT[rep.ts - 1])})`} v={rep.ta} max={COUNT[rep.ts - 1]} set={(v) => setRep({ ...rep, ta: v })} />
           <Text style={st.sub}>عدد المرات</Text>
           <Num label="تكرار كل آية" v={rep.ayah} set={(v) => setRep({ ...rep, ayah: v })} />
           <Num label="تكرار المقطع كله" v={rep.range} set={(v) => setRep({ ...rep, range: v })} />
-          <Btn t="▶ تشغيل" on={playRange} style={{ marginTop: 16 }} />
+          <Btn t="تشغيل" on={playRange} style={{ marginTop: 16 }} />
           <Btn t="إغلاق" on={() => setModal(null)} style={st.btn2} />
-        </ScrollView></SafeAreaView></SafeAreaProvider>
+        </ScrollView>
+        <Modal visible={!!pick} transparent animationType="fade" onRequestClose={() => setPick(null)}>
+          <Pressable style={st.dim} onPress={() => setPick(null)}>
+            <View style={st.popup}>
+              <FlatList data={Q.surahs} keyExtractor={(_, i) => String(i)} initialScrollIndex={Math.max(0, rep[pick] - 3) || 0}
+                getItemLayout={(_, i) => ({ length: 52, offset: 52 * i, index: i })}
+                renderItem={({ item: [name], index: i }) => (
+                  <Pressable style={[st.prow, rep[pick] === i + 1 && { backgroundColor: '#efe0b9' }]}
+                    onPress={() => { setRep(pick === 'fs' ? { ...rep, fs: i + 1, fa: 1 } : { ...rep, ts: i + 1, ta: COUNT[i] }); setPick(null); }}>
+                    <Text style={st.rowTxt}>{ar(i + 1)}. {name}</Text>
+                  </Pressable>)} />
+            </View>
+          </Pressable>
+        </Modal></SafeAreaView></SafeAreaProvider>
       </Modal>
 
       <Modal visible={modal === 'settings'} onRequestClose={() => setModal(null)}>
@@ -207,9 +234,10 @@ const st = StyleSheet.create({
   text: { fontFamily: F, textAlign: 'justify', writingDirection: 'rtl', color: '#222' },
   hl: { backgroundColor: '#cfe3ef' },
   num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: '#8b6b2e', borderTopWidth: 1, borderColor: '#c9a85c' },
+  hp: { position: 'absolute', left: 14, padding: 6 },
   bar: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 10, backgroundColor: '#8b6b2e' },
   barTxt: { color: '#fff', fontSize: 16 },
-  player: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 8, backgroundColor: '#8b6b2e' },
+  player: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 60, padding: 8, backgroundColor: '#8b6b2e' },
   btn: { backgroundColor: '#8b6b2e', borderRadius: 6, paddingVertical: 8, paddingHorizontal: 14, marginTop: 8, alignItems: 'center', borderWidth: 1, borderColor: '#efe0b9' },
   btn2: { backgroundColor: '#b59a63' },
   btnTxt: { color: '#fff', fontSize: 16 },
@@ -218,6 +246,10 @@ const st = StyleSheet.create({
   sub: { fontSize: 16, color: '#8b6b2e', marginTop: 12, textAlign: 'right', fontWeight: 'bold' },
   field: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
   input: { borderWidth: 1, borderColor: '#c9a85c', borderRadius: 6, width: 90, padding: 6, textAlign: 'center', backgroundColor: '#fff', fontSize: 16 },
+  pickTxt: { fontFamily: F, fontSize: 18, color: '#5b3d0a', borderWidth: 1, borderColor: '#c9a85c', borderRadius: 6, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: '#fff', minWidth: 150, textAlign: 'center' },
+  dim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center' },
+  popup: { width: '80%', height: '70%', backgroundColor: '#fdf6e3', borderRadius: 12, overflow: 'hidden' },
+  prow: { height: 52, justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: 16, borderBottomWidth: 1, borderColor: '#e5d5a8' },
   row: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 14, borderBottomWidth: 1, borderColor: '#e5d5a8' },
   rowTxt: { fontFamily: F, fontSize: 18, color: '#3b2a0a' },
 });
