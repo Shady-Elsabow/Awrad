@@ -3,12 +3,14 @@ import { FlatList, Modal, Pressable, ScrollView, Text, TextInput, View, useWindo
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import Q from './quran.json';
 import RECITERS from './reciters.json'; // from everyayah.com/data/recitations.js
-import { ALL, indexOf, buildTracks, startPlaylist, stopPlaylist, downloadAll, deleteDownload, loadSettings, saveSettings } from './player';
+import { ALL, indexOf, buildTracks, startPlaylist, downloadAll, deleteDownload, loadSettings, saveSettings } from './player';
 
 const ar = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const F = 'AmiriQuran_400Regular';
+const surahEnd = (k) => { let e = k; while (ALL[e + 1]?.s === ALL[k].s) e++; return e; };
 const START = Q.pages.reduce((acc, p, i) => [...acc, acc[i] + p.length], [0]);
 const DEFAULT = { mode: 'comfort', reciter: 'Alafasy_64kbps', reciterName: 'Alafasy', downloaded: {} };
 
@@ -68,6 +70,7 @@ export default function App() {
   const [listH, setListH] = useState(0);
   const cancel = useRef(false);
   const tracks = useRef([]);
+  const cont = useRef(null); // continuous mode: next ayah index to append
   const list = useRef();
   const page = useRef(0);
   const pl = useAudioPlaylist();
@@ -83,6 +86,14 @@ export default function App() {
     pl.updateLockScreenMetadata({ title: `${Q.surahs[s - 1][0]} - آية ${ar(a)}`, artist: cfg.reciterName });
   }, [cur]);
 
+  useEffect(() => { // continuous playback: append the next surah near the end, wrap to Al-Fatiha
+    const c = cont.current;
+    if (!c || !status.trackCount || status.trackCount - status.currentIndex > 5) return;
+    const e = surahEnd(c.next), t = buildTracks(cfg.reciter, c.next, e, c.rep, 1);
+    tracks.current.push(...t); t.forEach((x) => pl.add({ uri: x.uri }));
+    c.next = (e + 1) % ALL.length;
+  }, [status.currentIndex, status.trackCount]);
+
   if (!loaded) return null;
   const go = (p) => { setModal(null); page.current = p - 1; list.current.scrollToIndex({ index: p - 1, animated: false }); };
   const play = (from, to, ayahRep, rangeRep) => {
@@ -92,14 +103,15 @@ export default function App() {
   };
   const onAyah = (k) => {
     const { s, a } = ALL[k];
-    const end = indexOf(s, Q.pages.flat().filter((x) => x[0] === s).length);
+    const end = surahEnd(k);
     setRep((r) => ({ ...r, fs: s, fa: a, ts: s, ta: ALL[end].a }));
-    play(k, end, rep.ayah, 1);
+    cont.current = { next: (end + 1) % ALL.length, rep: Math.max(1, rep.ayah) };
+    play(k, end, cont.current.rep, 1);
   };
   const playRange = () => {
     const from = indexOf(rep.fs, rep.fa), to = indexOf(rep.ts, rep.ta);
     if (from < 0 || to < from) return alert('نطاق الآيات غير صحيح');
-    setModal(null); play(from, to, Math.max(1, rep.ayah), Math.max(1, rep.range));
+    setModal(null); cont.current = null; play(from, to, Math.max(1, rep.ayah), Math.max(1, rep.range));
   };
   const skip = (d) => { // jump to the next/previous different ayah
     let i = status.currentIndex;
@@ -127,12 +139,10 @@ export default function App() {
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         renderItem={({ item, index: i }) => <Page ayahs={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={cur} onAyah={onAyah} />} />
       <View style={st.player}>
-          <Btn t="⏹" on={() => { stopPlaylist(pl); tracks.current = []; }} />
           <Btn t="⏭" on={() => skip(1)} />
           <Btn t={status.playing ? '⏸' : '▶'} on={() => (status.playing ? pl.pause() : status.trackCount ? pl.play() : onAyah(START[page.current]))} />
           <Btn t="⏮" on={() => skip(-1)} />
-          <Btn t="🔁 التكرار" on={() => setModal('repeat')} />
-          <Text style={st.barTxt}>{cur != null && `${Q.surahs[ALL[cur].s - 1][0]} ${ar(ALL[cur].a)}`}</Text>
+          <Pressable onPress={() => setModal('repeat')} style={st.btn}><MaterialIcons name="repeat" size={22} color="#fff" /></Pressable>
       </View>
 
       <Modal visible={modal === 'index'} onRequestClose={() => setModal(null)}>
@@ -199,7 +209,7 @@ const st = StyleSheet.create({
   num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: '#8b6b2e', borderTopWidth: 1, borderColor: '#c9a85c' },
   bar: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 10, backgroundColor: '#8b6b2e' },
   barTxt: { color: '#fff', fontSize: 16 },
-  player: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, padding: 8, backgroundColor: '#8b6b2e' },
+  player: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 8, backgroundColor: '#8b6b2e' },
   btn: { backgroundColor: '#8b6b2e', borderRadius: 6, paddingVertical: 8, paddingHorizontal: 14, marginTop: 8, alignItems: 'center', borderWidth: 1, borderColor: '#efe0b9' },
   btn2: { backgroundColor: '#b59a63' },
   btnTxt: { color: '#fff', fontSize: 16 },

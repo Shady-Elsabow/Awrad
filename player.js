@@ -37,9 +37,6 @@ export async function startPlaylist(pl, tracks, title) {
   pl.setActiveForLockScreen(true, { title, artist: 'مصحف أوراد' }, { showNextTrack: true, showPreviousTrack: true });
 }
 
-export function stopPlaylist(pl) {
-  pl.pause(); pl.clear(); pl.setActiveForLockScreen(false);
-}
 
 // Download a whole recitation (6236 ayahs + basmala), 4 at a time. Skips files already on disk.
 export async function downloadAll(folder, onProgress, cancelled) {
