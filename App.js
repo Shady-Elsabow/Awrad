@@ -119,7 +119,6 @@ export default function App() {
     <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: '#fdf6e3' }}>
       <View style={st.bar}>
         <Pressable onPress={() => setModal('index')}><Text style={st.barTxt}>☰ الفهرس</Text></Pressable>
-        <Pressable onPress={() => setModal('repeat')}><Text style={st.barTxt}>🔁 التكرار</Text></Pressable>
         <Pressable onPress={() => setModal('settings')}><Text style={st.barTxt}>⚙ الإعدادات</Text></Pressable>
       </View>
       <FlatList ref={list} data={Q.pages} horizontal pagingEnabled inverted key={width + cfg.mode} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
@@ -127,15 +126,14 @@ export default function App() {
         onMomentumScrollEnd={(e) => { page.current = Math.round(e.nativeEvent.contentOffset.x / width); }}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         renderItem={({ item, index: i }) => <Page ayahs={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={cur} onAyah={onAyah} />} />
-      {status.trackCount > 0 && (
-        <View style={st.player}>
+      <View style={st.player}>
           <Btn t="⏹" on={() => { stopPlaylist(pl); tracks.current = []; }} />
           <Btn t="⏭" on={() => skip(1)} />
-          <Btn t={status.playing ? '⏸' : '▶'} on={() => (status.playing ? pl.pause() : pl.play())} />
+          <Btn t={status.playing ? '⏸' : '▶'} on={() => (status.playing ? pl.pause() : status.trackCount ? pl.play() : onAyah(START[page.current]))} />
           <Btn t="⏮" on={() => skip(-1)} />
+          <Btn t="🔁 التكرار" on={() => setModal('repeat')} />
           <Text style={st.barTxt}>{cur != null && `${Q.surahs[ALL[cur].s - 1][0]} ${ar(ALL[cur].a)}`}</Text>
-        </View>
-      )}
+      </View>
 
       <Modal visible={modal === 'index'} onRequestClose={() => setModal(null)}>
         <SafeAreaProvider><SafeAreaView style={st.modal}>
