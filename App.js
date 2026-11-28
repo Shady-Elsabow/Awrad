@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Component, useEffect, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -13,7 +13,17 @@ const F = 'AmiriQuran_400Regular';
 const surahEnd = (k) => { let e = k; while (ALL[e + 1]?.s === ALL[k].s) e++; return e; };
 const COUNT = Q.surahs.map((_, i) => ALL.filter((x) => x.s === i + 1).length);
 const START = Q.pages.reduce((acc, p, i) => [...acc, acc[i] + p.length], [0]);
-const DEFAULT = { audio: false, mode: 'comfort', reciter: 'Alafasy_64kbps', reciterName: 'Alafasy', downloaded: {} };
+const DEFAULT = { audio: false, mode: 'comfort', reciter: 'Alafasy_64kbps', downloaded: {} };
+const reciterOf = (f) => RECITERS.find((r) => r.subfolder === f) || RECITERS[0];
+// Errors are swallowed (logged only) so nothing ever closes the app.
+const safe = (fn) => (...a) => { try { const r = fn(...a); r?.catch?.((e) => console.warn(e)); return r; } catch (e) { console.warn(e); } };
+global.ErrorUtils?.setGlobalHandler((e) => console.warn(e));
+class Recover extends Component { // re-mounts the UI after a render error instead of crashing
+  state = { k: 0 };
+  componentDidCatch(e) { console.warn(e); if (this.state.k < 5) this.setState({ k: this.state.k + 1 }); }
+  static getDerivedStateFromError() { return null; }
+  render() { return <View key={this.state.k} style={{ flex: 1 }}>{this.props.children}</View>; }
+}
 
 function Page({ ayahs, n, width, height, fit, cur, onAyah }) {
   const [fs, setFs] = useState(22);
@@ -58,14 +68,20 @@ function Page({ ayahs, n, width, height, fit, cur, onAyah }) {
   );
 }
 
-const Btn = ({ t, on, style }) => <Pressable onPress={on} style={[st.btn, style]}><Text style={st.btnTxt}>{t}</Text></Pressable>;
-const Ico = ({ n, on }) => <Pressable onPress={on} style={st.btn}><MaterialIcons name={n} size={24} color="#fff" /></Pressable>;
+const Btn = ({ t, on, style }) => <Pressable onPress={safe(on)} style={[st.btn, style]}><Text style={st.btnTxt}>{t}</Text></Pressable>;
+const Ico = ({ n, on, style }) => <Pressable onPress={safe(on)} style={[st.btn, style]}><MaterialIcons name={n} size={24} color="#fff" /></Pressable>;
 const Num = ({ label, v, set, max = 999 }) => (
   <View style={st.field}><Text style={st.rowTxt}>{label}</Text>
-    <TextInput style={st.input} keyboardType="numeric" value={String(v)} onChangeText={(x) => set(Math.min(max, parseInt(x) || 0))} /></View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <Ico n="keyboard-arrow-down" style={st.step} on={() => set(Math.max(1, v - 1))} />
+      <TextInput style={st.input} keyboardType="numeric" value={ar(v)} onChangeText={(x) => set(Math.min(max, parseInt(x.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))) || 0))} />
+      <Ico n="keyboard-arrow-up" style={st.step} on={() => set(Math.min(max, v + 1))} />
+    </View></View>
 );
 
-export default function App() {
+export default function Root() { return <Recover><App /></Recover>; }
+
+function App() {
   const [loaded] = useFonts({ AmiriQuran_400Regular });
   const { width } = useWindowDimensions();
   const [modal, setModal] = useState(null); // 'index' | 'settings' | 'repeat'
@@ -84,50 +100,50 @@ export default function App() {
   const cur = status.trackCount ? tracks.current[status.currentIndex]?.k : null;
   const update = (c) => { const n = { ...cfg, ...c }; setCfg(n); saveSettings(n); };
 
-  useEffect(() => {
+  useEffect(safe(() => {
     if (cur == null) return;
     const p = ALL[cur].page;
     if (p !== page.current) { page.current = p; list.current?.scrollToIndex({ index: p, animated: true }); }
     const { s, a } = ALL[cur];
-    pl.updateLockScreenMetadata({ title: `${Q.surahs[s - 1][0]} - آية ${ar(a)}`, artist: cfg.reciterName });
-  }, [cur]);
+    pl.updateLockScreenMetadata({ title: `${Q.surahs[s - 1][0]} - آية ${ar(a)}`, artist: reciterOf(cfg.reciter).name });
+  }), [cur]);
 
-  useEffect(() => { // continuous playback: append the next surah near the end, wrap to Al-Fatiha
+  useEffect(safe(() => { // continuous playback: append the next surah near the end, wrap to Al-Fatiha
     const c = cont.current;
     if (!c || !status.trackCount || status.trackCount - status.currentIndex > 5) return;
     const e = surahEnd(c.next), t = buildTracks(cfg.reciter, c.next, e, c.rep, 1);
     tracks.current.push(...t); t.forEach((x) => pl.add({ uri: x.uri }));
     c.next = (e + 1) % ALL.length;
-  }, [status.currentIndex, status.trackCount]);
+  }), [status.currentIndex, status.trackCount]);
 
   if (!loaded) return null;
-  const go = (p) => { setModal(null); page.current = p - 1; list.current.scrollToIndex({ index: p - 1, animated: false }); };
+  const go = safe((p) => { setModal(null); page.current = p - 1; list.current.scrollToIndex({ index: p - 1, animated: false }); });
   const play = (from, to, ayahRep, rangeRep) => {
     tracks.current = buildTracks(cfg.reciter, from, to, ayahRep, rangeRep);
     const { s } = ALL[from];
-    startPlaylist(pl, tracks.current, Q.surahs[s - 1][0]);
+    startPlaylist(pl, tracks.current, Q.surahs[s - 1][0]).catch((e) => console.warn(e));
   };
-  const onAyah = (k) => {
-    if (!cfg.audio) return;
+  const playFrom = safe((k) => { // continuous: from ayah k to the end of its surah, then onward
     const { s, a } = ALL[k];
     const end = surahEnd(k);
     setRep((r) => ({ ...r, fs: s, fa: a, ts: s, ta: ALL[end].a }));
     cont.current = { next: (end + 1) % ALL.length, rep: Math.max(1, rep.ayah) };
     play(k, end, cont.current.rep, 1);
-  };
-  const playRange = () => {
+  });
+  const onAyah = (k) => cfg.audio && playFrom(k);
+  const playRange = safe(() => {
     const from = indexOf(rep.fs, rep.fa), to = indexOf(rep.ts, rep.ta);
     if (from < 0 || to < from) return alert('نطاق الآيات غير صحيح');
     setModal(null); cont.current = null; play(from, to, Math.max(1, rep.ayah), Math.max(1, rep.range));
-  };
-  const toggleAudio = () => {
+  });
+  const toggleAudio = safe(() => {
     if (cfg.audio) { pl.pause(); pl.clear(); pl.setActiveForLockScreen(false); tracks.current = []; cont.current = null; }
     update({ audio: !cfg.audio });
-  };
-  const skip = (d) => { // jump to the next/previous different ayah
-    let i = status.currentIndex;
-    while (tracks.current[i + d] && tracks.current[i + d].k === cur) i += d;
-    if (tracks.current[i + d]) pl.skipTo(i + d);
+  });
+  const skip = (d) => { // next/previous ayah; if it is not in the playlist, start playing from it
+    const k = ((cur ?? START[page.current]) + d + ALL.length) % ALL.length;
+    const i = tracks.current.findIndex((t, j) => t.k === k && (d > 0 ? j > status.currentIndex : j < status.currentIndex));
+    if (cur != null && i >= 0) pl.skipTo(i); else playFrom(k);
   };
   const download = async () => {
     cancel.current = false; setDl(0);
@@ -141,8 +157,8 @@ export default function App() {
   return (
     <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: '#fdf6e3' }}>
       <View style={st.bar}>
-        <Pressable onPress={() => setModal('index')}><Text style={st.barTxt}>☰ الفهرس</Text></Pressable>
-        <Pressable onPress={() => setModal('settings')}><Text style={st.barTxt}>⚙ الإعدادات</Text></Pressable>
+        <Pressable style={st.barBtn} onPress={() => setModal('index')}><MaterialIcons name="menu" size={22} color="#fff" /><Text style={st.barTxt}>الفهرس</Text></Pressable>
+        <Pressable style={st.barBtn} onPress={() => setModal('settings')}><MaterialIcons name="settings" size={22} color="#fff" /><Text style={st.barTxt}>الإعدادات</Text></Pressable>
       </View>
       <FlatList ref={list} data={Q.pages} horizontal pagingEnabled inverted key={width + cfg.mode} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
         keyExtractor={(_, i) => String(i)} initialNumToRender={2} windowSize={3} extraData={cur}
@@ -207,16 +223,16 @@ export default function App() {
               <Btn t="مريح للعين (خط كبير)" on={() => update({ mode: 'comfort' })} style={cfg.mode !== 'comfort' && st.btn2} />
               <Btn t="عادي (الصفحة كاملة)" on={() => update({ mode: 'normal' })} style={cfg.mode !== 'normal' && st.btn2} />
             </View>
-            <Text style={st.title}>القارئ: {cfg.reciterName} ({cfg.reciter.split('_').pop()})</Text>
+            <Text style={st.title}>القارئ: {reciterOf(cfg.reciter).name} ({reciterOf(cfg.reciter).bitrate})</Text>
             {cfg.downloaded[cfg.reciter]
               ? <Btn t="✓ محمّل — حذف التحميل" style={st.btn2} on={() => { deleteDownload(cfg.reciter); const d = { ...cfg.downloaded }; delete d[cfg.reciter]; update({ downloaded: d }); }} />
-              : dl == null ? <Btn t="⬇ تحميل المصحف كامل بصوت هذا القارئ" on={download} />
+              : dl == null ? <Btn t="تحميل المصحف كامل بصوت هذا القارئ" on={download} />
                 : <Btn t={`جاري التحميل ${ar(Math.floor(dl * 100))}٪ — إلغاء`} style={st.btn2} on={() => { cancel.current = true; }} />}
             <Btn t="إغلاق" on={() => setModal(null)} style={st.btn2} />
           </View>
           <FlatList data={RECITERS} keyExtractor={(r) => r.subfolder}
             renderItem={({ item: r }) => (
-              <Pressable onPress={() => dl == null && update({ reciter: r.subfolder, reciterName: r.name })} style={[st.row, r.subfolder === cfg.reciter && { backgroundColor: '#efe0b9' }]}>
+              <Pressable onPress={() => dl == null && update({ reciter: r.subfolder })} style={[st.row, r.subfolder === cfg.reciter && { backgroundColor: '#efe0b9' }]}>
                 <Text style={st.rowTxt}>{r.name}</Text><Text style={st.rowTxt}>{r.bitrate}{cfg.downloaded[r.subfolder] ? ' ✓' : ''}</Text>
               </Pressable>)} />
         </SafeAreaView></SafeAreaProvider>
@@ -235,6 +251,7 @@ const st = StyleSheet.create({
   hl: { backgroundColor: '#cfe3ef' },
   num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: '#8b6b2e', borderTopWidth: 1, borderColor: '#c9a85c' },
   hp: { position: 'absolute', left: 14, padding: 6 },
+  barBtn: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
   bar: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 10, backgroundColor: '#8b6b2e' },
   barTxt: { color: '#fff', fontSize: 16 },
   player: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 60, padding: 8, backgroundColor: '#8b6b2e' },
@@ -245,7 +262,8 @@ const st = StyleSheet.create({
   title: { fontFamily: F, fontSize: 20, color: '#5b3d0a', marginTop: 12, textAlign: 'right' },
   sub: { fontSize: 16, color: '#8b6b2e', marginTop: 12, textAlign: 'right', fontWeight: 'bold' },
   field: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
-  input: { borderWidth: 1, borderColor: '#c9a85c', borderRadius: 6, width: 90, padding: 6, textAlign: 'center', backgroundColor: '#fff', fontSize: 16 },
+  step: { marginTop: 0, paddingHorizontal: 6, paddingVertical: 4 },
+  input: { borderWidth: 1, borderColor: '#c9a85c', borderRadius: 6, width: 64, padding: 6, textAlign: 'center', backgroundColor: '#fff', fontSize: 16 },
   pickTxt: { fontFamily: F, fontSize: 18, color: '#5b3d0a', borderWidth: 1, borderColor: '#c9a85c', borderRadius: 6, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: '#fff', minWidth: 150, textAlign: 'center' },
   dim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center' },
   popup: { width: '80%', height: '70%', backgroundColor: '#fdf6e3', borderRadius: 12, overflow: 'hidden' },
