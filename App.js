@@ -11,7 +11,6 @@ import { ALL, indexOf, buildTracks, startPlaylist, downloadAll, deleteDownload, 
 const ar = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const F = 'AmiriQuran_400Regular';
 const surahEnd = (k) => { let e = k; while (ALL[e + 1]?.s === ALL[k].s) e++; return e; };
-const CHUNK = 20; // continuous playback queues ayahs 20 at a time
 const COUNT = Q.surahs.map((_, i) => ALL.filter((x) => x.s === i + 1).length);
 const START = Q.pages.reduce((acc, p, i) => [...acc, acc[i] + p.length], [0]);
 const DEFAULT = { audio: false, mode: 'comfort', reciter: 'Alafasy_64kbps', downloaded: {} };
@@ -93,7 +92,7 @@ function App() {
   const [pick, setPick] = useState(null); // 'fs' | 'ts': which surah the picker sets
   const cancel = useRef(false);
   const tracks = useRef([]);
-  const cont = useRef(null); // continuous mode: next ayah index to append
+  const cont = useRef(null); // set while playing surah by surah (not a repeat range)
   const list = useRef();
   const page = useRef(0);
   const pl = useAudioPlaylist();
@@ -109,15 +108,11 @@ function App() {
     pl.updateLockScreenMetadata({ title: `${Q.surahs[s - 1][0]} - آية ${ar(a)}`, artist: reciterOf(cfg.reciter).name });
   }), [cur]);
 
-  useEffect(safe(() => { // continuous playback: append the next surah near the end, wrap to Al-Fatiha
-    const c = cont.current;
-    // Use our own track list length: on Android every pl.add() emits a status update, and checking
-    // status.trackCount here made each update append another chunk (endless loop that killed the app).
-    if (!c || !tracks.current.length || tracks.current.length - status.currentIndex > 5) return;
-    const e = Math.min(c.next + CHUNK - 1, ALL.length - 1), t = buildTracks(cfg.reciter, c.next, e, c.rep, 1);
-    tracks.current.push(...t); t.forEach((x) => pl.add({ uri: x.uri }));
-    c.next = (e + 1) % ALL.length;
-  }), [status.currentIndex, status.trackCount]);
+  useEffect(safe(() => { // when the last ayah of the surah finishes, play the next surah (after An-Nas: Al-Fatiha)
+    const last = tracks.current.length - 1;
+    if (cont.current && status.didJustFinish && status.currentIndex === last)
+      playFrom((surahEnd(tracks.current[last].k) + 1) % ALL.length);
+  }), [status.didJustFinish]);
 
   if (!loaded) return null;
   const go = safe((p) => { setModal(null); page.current = p - 1; list.current.scrollToIndex({ index: p - 1, animated: false }); });
@@ -126,13 +121,12 @@ function App() {
     const { s } = ALL[from];
     startPlaylist(pl, tracks.current, Q.surahs[s - 1][0]).catch((e) => console.warn(e));
   };
-  const playFrom = safe((k) => { // continuous: from ayah k onward, queued in chunks
+  const playFrom = safe((k) => { // from ayah k to the end of its surah; the effect above moves to the next surah
     const { s, a } = ALL[k];
     const end = surahEnd(k);
     setRep((r) => ({ ...r, fs: s, fa: a, ts: s, ta: ALL[end].a }));
-    const last = Math.min(k + CHUNK - 1, ALL.length - 1);
-    cont.current = { next: (last + 1) % ALL.length, rep: Math.max(1, rep.ayah) };
-    play(k, last, cont.current.rep, 1);
+    cont.current = { rep: Math.max(1, rep.ayah) };
+    play(k, end, cont.current.rep, 1);
   });
   const onAyah = (k) => cfg.audio && playFrom(k);
   const playRange = safe(() => {
