@@ -28,23 +28,27 @@ class Recover extends Component { // re-mounts the UI after a render error inste
 const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
 const LEN = Q.pages.flatMap((p) => p.filter(Array.isArray).map((l) => l.reduce((n, x) => n + x[1].length, 0))).sort((a, b) => a - b);
 const SHORT = LEN[LEN.length >> 1] * 0.5; // lines shorter than half the median are centered, not stretched
+const W = Q.w.slice(2).flat().filter(Boolean).sort((a, b) => a - b);
+const FIT = W[Math.floor(W.length * 0.95)]; // font size: 95% of lines fit the width at full size
 
 // Normal mode: the 15 lines of the Madina mushaf, each line stretched to the full width.
 function MushafLines({ lines, n, cur, onAyah }) {
+  const widths = Q.w[n - 1]; // natural width of each line in em (scripts/measure-lines.js)
   const [box, setBox] = useState(null);
   const first = n <= 2; // pages 1-2: short centered lines
-  const fs = box ? Math.min(box.w / 23.5, box.h / 15 / 1.75) : 0;
+  const fs = box ? Math.min(box.w / FIT, box.h / 15 / 1.7) : 0; // the few longer lines shrink slightly below
   return (
     <View style={{ flex: 1, justifyContent: first ? 'center' : 'space-between' }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       {fs > 0 && lines.map((l, i) => {
         if (l === 'b') return <Text key={i} style={[st.qline, { fontSize: fs, textAlign: 'center' }]}>{BASMALA}</Text>;
         if (typeof l === 'string') return <Text key={i} style={[st.surah, { fontSize: fs * 0.9, lineHeight: fs * 1.6 }]}>{Q.surahs[+l.slice(1) - 1][0]}</Text>;
         const grow = !first && l.reduce((c, x) => c + x[1].length, 0) >= SHORT;
+        const f = Math.min(fs, (box.w * 0.99) / widths[i]);
         return (
           <View key={i} style={{ flexDirection: 'row-reverse', justifyContent: 'center', marginVertical: first ? fs * 0.4 : 0 }}>
             {l.flatMap(([k, t]) => t.split(' ').map((w, j) => (
               <Text key={k + '-' + j} onPress={() => onAyah(k)} numberOfLines={1}
-                style={[st.qline, { fontSize: fs, lineHeight: fs * 1.75, textAlign: 'center', paddingHorizontal: fs * 0.15 }, grow && { flexGrow: 1 }, k === cur && st.hl]}>{w}</Text>
+                style={[st.qline, { fontSize: f, lineHeight: fs * 1.7, textAlign: 'center', paddingHorizontal: grow ? 0 : f * 0.12 }, grow && { flexGrow: 1 }, k === cur && st.hl]}>{w}</Text>
             )))}
           </View>
         );
@@ -81,13 +85,13 @@ function FlowText({ lines, cur, onAyah }) {
 function Page({ lines, n, width, height, fit, cur, onAyah }) {
   const a = ALL[START[n - 1]];
   return (
-    <View style={[st.page, { width, height }]}>
-      <View style={st.head}>
+    <View style={[st.page, fit && st.pageFit, { width, height }]}>
+      <View style={[st.head, fit && st.noLine]}>
         <Text style={st.headTxt}>{Q.surahs[a.s - 1][0]}</Text>
         <Text style={st.headTxt}>الجزء {ar(a.juz)}</Text>
       </View>
       {fit ? <MushafLines lines={lines} n={n} cur={cur} onAyah={onAyah} /> : <FlowText lines={lines} cur={cur} onAyah={onAyah} />}
-      <Text style={st.num}>{ar(n)}</Text>
+      <Text style={[st.num, fit && st.noLine]}>{ar(n)}</Text>
     </View>
   );
 }
@@ -265,6 +269,8 @@ function App() {
 
 const st = StyleSheet.create({
   page: { paddingHorizontal: 24, paddingVertical: 16 },
+  pageFit: { paddingHorizontal: 6, paddingVertical: 4 },
+  noLine: { borderTopWidth: 0, borderBottomWidth: 0 },
   head: { flexDirection: 'row-reverse', justifyContent: 'space-between', borderBottomWidth: 1, borderColor: '#c9a85c' },
   headTxt: { fontFamily: F, fontSize: 16, color: '#8b6b2e', paddingTop: 4 },
   surah: { fontFamily: F, textAlign: 'center', color: '#5b3d0a', backgroundColor: '#efe0b9', borderWidth: 2, borderColor: '#8b6b2e', borderRadius: 4, marginVertical: 6 },
