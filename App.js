@@ -122,16 +122,18 @@ function App() {
   const tracks = useRef([]);
   const cont = useRef(null); // set while playing surah by surah (not a repeat range)
   const list = useRef();
-  const page = useRef(0);
+  const page = useRef(cfg.last != null ? ALL[cfg.last]?.page ?? 0 : 0); // opens on the last ayah
   const pl = useAudioPlaylist();
   const status = useAudioPlaylistStatus(pl);
   const cur = status.trackCount ? tracks.current[status.currentIndex]?.k : null;
-  const update = (c) => { const n = { ...cfg, ...c }; setCfg(n); saveSettings(n); };
+  const update = (c) => setCfg((o) => { const n = { ...o, ...c }; saveSettings(n); return n; });
+  const mark = cur ?? cfg.last; // highlighted ayah: the one playing, else the last one tapped/played
 
   useEffect(safe(() => {
     if (cur == null) return;
     const p = ALL[cur].page;
     if (p !== page.current) { page.current = p; list.current?.scrollToIndex({ index: p, animated: true }); }
+    update({ last: cur });
     const { s, a } = ALL[cur];
     pl.updateLockScreenMetadata({ title: `${Q.surahs[s - 1][0]} - آية ${ar(a)}`, artist: reciterOf(cfg.reciter).name });
   }), [cur]);
@@ -156,7 +158,7 @@ function App() {
     cont.current = { rep: Math.max(1, rep.ayah) };
     play(k, end, cont.current.rep, 1);
   });
-  const onAyah = (k) => cfg.audio && playFrom(k);
+  const onAyah = (k) => { update({ last: k }); if (cfg.audio) playFrom(k); };
   const playRange = safe(() => {
     const from = indexOf(rep.fs, rep.fa), to = indexOf(rep.ts, rep.ta);
     if (from < 0 || to < from) return alert('نطاق الآيات غير صحيح');
@@ -187,15 +189,15 @@ function App() {
         <Pressable style={st.barBtn} onPress={() => setModal('settings')}><MaterialIcons name="settings" size={22} color="#fff" /><Text style={st.barTxt}>الإعدادات</Text></Pressable>
       </View>
       <FlatList ref={list} data={Q.pages} horizontal pagingEnabled inverted key={width + cfg.mode} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
-        keyExtractor={(_, i) => String(i)} initialNumToRender={2} windowSize={3} extraData={cur}
+        keyExtractor={(_, i) => String(i)} initialNumToRender={2} windowSize={3} extraData={mark} initialScrollIndex={page.current}
         onMomentumScrollEnd={(e) => { page.current = Math.round(e.nativeEvent.contentOffset.x / width); }}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
-        renderItem={({ item, index: i }) => <Page lines={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={cur} onAyah={onAyah} />} />
+        renderItem={({ item, index: i }) => <Page lines={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={mark} onAyah={onAyah} />} />
       <View style={st.player}>
         <Pressable style={st.hp} onPress={toggleAudio}><MaterialIcons name={cfg.audio ? 'headset' : 'headset-off'} size={28} color="#fff" /></Pressable>
         {cfg.audio && <>
           <Ico n="skip-next" on={() => skip(1)} />
-          <Ico n={status.playing ? 'pause' : 'play-arrow'} on={() => (status.playing ? pl.pause() : status.trackCount ? pl.play() : onAyah(START[page.current]))} />
+          <Ico n={status.playing ? 'pause' : 'play-arrow'} on={() => (status.playing ? pl.pause() : status.trackCount ? pl.play() : onAyah(ALL[cfg.last]?.page === page.current ? cfg.last : START[page.current]))} />
           <Ico n="skip-previous" on={() => skip(-1)} />
           <Ico n="repeat" on={() => setModal('repeat')} />
         </>}
