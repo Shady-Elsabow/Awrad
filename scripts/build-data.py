@@ -2,7 +2,7 @@
 #  - text + 15-line Madina layout: KFGQPC Hafs (api.quran.com, mushaf=5) from data-raw/qpc (scripts/fetch-qpc.py)
 #  - surah names and juz: Tanzil (via api.alquran.cloud) in data-raw/q.json
 # Each page is a list of lines; a line is "h<surah>" (surah header), "b" (basmala) or [[ayahIndex, words], ...].
-import json
+import json, re
 tz = json.load(open('data-raw/q.json'))['data']['surahs']
 juz = {(s['number'], a['numberInSurah']): a['juz'] for s in tz for a in s['ayahs']}
 ayahs, slots = [], []  # slots: every (page, line) in order: None (header/basmala) or list of [k, text]
@@ -23,6 +23,7 @@ for i, (p, segs) in enumerate(slots):  # a run of empty lines before a surah sta
     for j, r in enumerate(run): slots[r] = (slots[r][0], f'h{s}' if j == 0 else 'b')
     run = []
 for p, line in slots: pages[p - 1].append(line)
-surahs = [[s['name'], next(x[2] + 1 for x in ayahs if x[0] == s['number'])] for s in tz]
+clean = lambda t: re.sub('[\u064B-\u065F\u0670\u06D6-\u06ED]', '', t.replace('ا\u0653', 'آ')).replace('\u0671', 'ا').replace('\u0640', '')  # plain name, no tashkeel
+surahs = [[clean(s['name']), next(x[2] + 1 for x in ayahs if x[0] == s['number'])] for s in tz]
 json.dump({'surahs': surahs, 'ayahs': ayahs, 'pages': pages}, open('quran.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 print(len(ayahs), sum(len(p) for p in pages), [p for p in pages[75][-1:]], pages[76][0], pages[186][0])
