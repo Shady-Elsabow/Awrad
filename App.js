@@ -222,9 +222,9 @@ function App() {
       <View style={st.player}>
         <Pressable style={st.hp} onPress={toggleAudio}><MaterialIcons name={cfg.audio ? 'headset' : 'headset-off'} size={28} color="#fff" /></Pressable>
         {cfg.audio && <>
-          <Ico n="skip-next" on={() => skip(1)} />
+          <Ico n="skip-next" on={() => skip(-1)} />
           <Ico n={status.playing ? 'pause' : 'play-arrow'} on={() => (status.playing ? pl.pause() : status.trackCount ? pl.play() : onAyah(ALL[cfg.last]?.page === page.current ? cfg.last : START[page.current]))} />
-          <Ico n="skip-previous" on={() => skip(-1)} />
+          <Ico n="skip-previous" on={() => skip(1)} />
           <Ico n="repeat" on={() => setModal('repeat')} />
         </>}
       </View>
