@@ -12,7 +12,7 @@ const ar = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const F = 'AmiriQuran_400Regular';
 const surahEnd = (k) => { let e = k; while (ALL[e + 1]?.s === ALL[k].s) e++; return e; };
 const COUNT = Q.surahs.map((_, i) => ALL.filter((x) => x.s === i + 1).length);
-const START = Q.pages.reduce((acc, p, i) => [...acc, acc[i] + p.length], [0]);
+const START = Q.pages.map((_, i) => ALL.findIndex((x) => x.page === i)); // first ayah index of each page
 const DEFAULT = { audio: false, mode: 'comfort', reciter: 'Alafasy_64kbps', downloaded: {} };
 const reciterOf = (f) => RECITERS.find((r) => r.subfolder === f) || RECITERS[0];
 // Errors are swallowed (logged only) so nothing ever closes the app.
@@ -25,44 +25,68 @@ class Recover extends Component { // re-mounts the UI after a render error inste
   render() { return <View key={this.state.k} style={{ flex: 1 }}>{this.props.children}</View>; }
 }
 
-function Page({ ayahs, n, width, height, fit, cur, onAyah }) {
-  const [fs, setFs] = useState(22);
-  const [H, setH] = useState(0);
-  const [m, setM] = useState(null); // measured content: { h, f: font size it was measured at }
+const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
+const LEN = Q.pages.flatMap((p) => p.filter(Array.isArray).map((l) => l.reduce((n, x) => n + x[1].length, 0))).sort((a, b) => a - b);
+const SHORT = LEN[LEN.length >> 1] * 0.5; // lines shorter than half the median are centered, not stretched
+
+// Normal mode: the 15 lines of the Madina mushaf, each line stretched to the full width.
+function MushafLines({ lines, n, cur, onAyah }) {
+  const [box, setBox] = useState(null);
+  const first = n <= 2; // pages 1-2: short centered lines
+  const fs = box ? Math.min(box.w / 23.5, box.h / 15 / 1.75) : 0;
+  return (
+    <View style={{ flex: 1, justifyContent: first ? 'center' : 'space-between' }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      {fs > 0 && lines.map((l, i) => {
+        if (l === 'b') return <Text key={i} style={[st.qline, { fontSize: fs, textAlign: 'center' }]}>{BASMALA}</Text>;
+        if (typeof l === 'string') return <Text key={i} style={[st.surah, { fontSize: fs * 0.9, lineHeight: fs * 1.6 }]}>{Q.surahs[+l.slice(1) - 1][0]}</Text>;
+        const grow = !first && l.reduce((c, x) => c + x[1].length, 0) >= SHORT;
+        return (
+          <View key={i} style={{ flexDirection: 'row-reverse', justifyContent: 'center', marginVertical: first ? fs * 0.4 : 0 }}>
+            {l.flatMap(([k, t]) => t.split(' ').map((w, j) => (
+              <Text key={k + '-' + j} onPress={() => onAyah(k)} numberOfLines={1}
+                style={[st.qline, { fontSize: fs, lineHeight: fs * 1.75, textAlign: 'center', paddingHorizontal: fs * 0.15 }, grow && { flexGrow: 1 }, k === cur && st.hl]}>{w}</Text>
+            )))}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+// Comfort mode: large text flowing ayah after ayah, with scrolling.
+function FlowText({ lines, cur, onAyah }) {
   const groups = [];
-  ayahs.forEach(([s, a, , t], i) => {
-    if (a === 1 || !groups.length) groups.push({ s: a === 1 && s, items: [] });
-    groups[groups.length - 1].items.push({ k: START[n - 1] + i, a, t });
+  lines.forEach((l) => {
+    if (l === 'b') return;
+    if (typeof l === 'string') return groups.push({ s: +l.slice(1), items: [] });
+    if (!groups.length) groups.push({ items: [] });
+    const items = groups[groups.length - 1].items;
+    l.forEach(([k, t]) => (items.length && items[items.length - 1].k === k ? (items[items.length - 1].t += ' ' + t) : items.push({ k, t })));
   });
-  // Fit mode: estimate the font size from text amount, then shrink further if it still overflows.
-  const chars = ayahs.reduce((n, x) => n + x[3].length + 6, 0) + 180 * groups.filter((g) => g.s).length;
-  useEffect(() => { if (fit && H && m && m.f === fs && m.h > H) setFs(m.f * Math.sqrt(H / m.h) * 0.97); }, [H, m]);
-  useEffect(() => { if (fit && H) setFs(Math.min(22, Math.sqrt(((width - 48) * H) / (0.58 * chars)))); }, [H]);
-  const txt = { fontSize: fs, lineHeight: fs * 2.1 };
-  const body = (
-    <View onLayout={(e) => setM({ h: e.nativeEvent.layout.height, f: fs })}>
+  return (
+    <ScrollView contentContainerStyle={{ paddingVertical: 10 }}>
       {groups.map((g, i) => (
         <View key={i}>
-          {g.s && <Text style={[st.surah, { fontSize: fs }]}>{Q.surahs[g.s - 1][0]}</Text>}
-          {g.s && g.s !== 1 && g.s !== 9 && <Text style={[st.basmala, txt]}>بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</Text>}
-          <Text style={[st.text, txt]}>
-            {g.items.map(({ k, a, t }) => (
-              <Text key={k} onPress={() => onAyah(k)} style={k === cur && st.hl}>{`${t} ﴿${ar(a)}﴾ `}</Text>
-            ))}
+          {g.s && <Text style={[st.surah, { fontSize: 22 }]}>{Q.surahs[g.s - 1][0]}</Text>}
+          {g.s && g.s !== 1 && g.s !== 9 && <Text style={[st.qline, st.flow, { textAlign: 'center' }]}>{BASMALA}</Text>}
+          <Text style={[st.qline, st.flow]}>
+            {g.items.map(({ k, t }) => <Text key={k} onPress={() => onAyah(k)} style={k === cur && st.hl}>{t.replace(/ (\S+)$/, '\u00A0$1') + ' '}</Text>)}
           </Text>
         </View>
       ))}
-    </View>
+    </ScrollView>
   );
+}
+
+function Page({ lines, n, width, height, fit, cur, onAyah }) {
+  const a = ALL[START[n - 1]];
   return (
     <View style={[st.page, { width, height }]}>
       <View style={st.head}>
-        <Text style={st.headTxt}>{Q.surahs[ayahs[0][0] - 1][0]}</Text>
-        <Text style={st.headTxt}>الجزء {ar(ayahs[0][2])}</Text>
+        <Text style={st.headTxt}>{Q.surahs[a.s - 1][0]}</Text>
+        <Text style={st.headTxt}>الجزء {ar(a.juz)}</Text>
       </View>
-      {fit
-        ? <View style={{ flex: 1, overflow: 'hidden', paddingVertical: 6 }} onLayout={(e) => setH(e.nativeEvent.layout.height - 12)}>{body}</View>
-        : <ScrollView contentContainerStyle={{ paddingVertical: 10 }}>{body}</ScrollView>}
+      {fit ? <MushafLines lines={lines} n={n} cur={cur} onAyah={onAyah} /> : <FlowText lines={lines} cur={cur} onAyah={onAyah} />}
       <Text style={st.num}>{ar(n)}</Text>
     </View>
   );
@@ -82,7 +106,7 @@ const Num = ({ label, v, set, max = 999 }) => (
 export default function Root() { return <Recover><App /></Recover>; }
 
 function App() {
-  const [loaded] = useFonts({ AmiriQuran_400Regular });
+  const [loaded] = useFonts({ AmiriQuran_400Regular, Hafs: require('./assets/fonts/UthmanicHafs.ttf') });
   const { width } = useWindowDimensions();
   const [modal, setModal] = useState(null); // 'index' | 'settings' | 'repeat'
   const [cfg, setCfg] = useState(() => ({ ...DEFAULT, ...loadSettings() }));
@@ -162,7 +186,7 @@ function App() {
         keyExtractor={(_, i) => String(i)} initialNumToRender={2} windowSize={3} extraData={cur}
         onMomentumScrollEnd={(e) => { page.current = Math.round(e.nativeEvent.contentOffset.x / width); }}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
-        renderItem={({ item, index: i }) => <Page ayahs={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={cur} onAyah={onAyah} />} />
+        renderItem={({ item, index: i }) => <Page lines={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={cur} onAyah={onAyah} />} />
       <View style={st.player}>
         <Pressable style={st.hp} onPress={toggleAudio}><MaterialIcons name={cfg.audio ? 'headset' : 'headset-off'} size={28} color="#fff" /></Pressable>
         {cfg.audio && <>
@@ -244,8 +268,8 @@ const st = StyleSheet.create({
   head: { flexDirection: 'row-reverse', justifyContent: 'space-between', borderBottomWidth: 1, borderColor: '#c9a85c' },
   headTxt: { fontFamily: F, fontSize: 16, color: '#8b6b2e', paddingTop: 4 },
   surah: { fontFamily: F, textAlign: 'center', color: '#5b3d0a', backgroundColor: '#efe0b9', borderWidth: 2, borderColor: '#8b6b2e', borderRadius: 4, marginVertical: 6 },
-  basmala: { fontFamily: F, textAlign: 'center', color: '#222' },
-  text: { fontFamily: F, textAlign: 'justify', writingDirection: 'rtl', color: '#222' },
+  qline: { fontFamily: 'Hafs', color: '#222', writingDirection: 'rtl' },
+  flow: { fontSize: 24, lineHeight: 52, textAlign: 'right' },
   hl: { backgroundColor: '#cfe3ef' },
   num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: '#8b6b2e', borderTopWidth: 1, borderColor: '#c9a85c' },
   hp: { position: 'absolute', left: 14, padding: 6 },

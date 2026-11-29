@@ -1,11 +1,28 @@
-# Source: Tanzil.net Uthmani text (via api.alquran.cloud), Madani 604-page layout
+# Builds quran.json:
+#  - text + 15-line Madina layout: KFGQPC Hafs (api.quran.com, mushaf=5) from data-raw/qpc (scripts/fetch-qpc.py)
+#  - surah names and juz: Tanzil (via api.alquran.cloud) in data-raw/q.json
+# Each page is a list of lines; a line is "h<surah>" (surah header), "b" (basmala) or [[ayahIndex, words], ...].
 import json
-d = json.load(open('data-raw/q.json'))['data']['surahs']
-pages, surahs = [[] for _ in range(604)], []
-for s in d:
-    surahs.append([s['name'], s['ayahs'][0]['page']])
-    for a in s['ayahs']:
-        t = a['text'].lstrip('﻿')
-        if a['numberInSurah'] == 1 and s['number'] not in (1, 9): t = t.split(' ', 4)[4]  # drop basmala (4 words)
-        pages[a['page'] - 1].append([s['number'], a['numberInSurah'], a['juz'], t])
-json.dump({'surahs': surahs, 'pages': pages}, open('quran.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+tz = json.load(open('data-raw/q.json'))['data']['surahs']
+juz = {(s['number'], a['numberInSurah']): a['juz'] for s in tz for a in s['ayahs']}
+ayahs, slots = [], []  # slots: every (page, line) in order: None (header/basmala) or list of [k, text]
+for p in range(1, 605):
+    lines = {}
+    for v in json.load(open(f'data-raw/qpc/{p}.json')):
+        s, a = map(int, v['verse_key'].split(':'))
+        ayahs.append([s, a, p - 1, juz[(s, a)]])
+        for w in v['words']:
+            segs = lines.setdefault(w['line_number'], [])
+            if segs and segs[-1][0] == len(ayahs) - 1: segs[-1][1] += ' ' + w['text_qpc_hafs']
+            else: segs.append([len(ayahs) - 1, w['text_qpc_hafs']])
+    slots += [(p, lines.get(l)) for l in range(1, 9 if p <= 2 else 16)]
+pages, run = [[] for _ in range(604)], []
+for i, (p, segs) in enumerate(slots):  # a run of empty lines before a surah start = header (+ basmala)
+    if segs is None: run.append(i); continue
+    s = ayahs[segs[0][0]][0]
+    for j, r in enumerate(run): slots[r] = (slots[r][0], f'h{s}' if j == 0 else 'b')
+    run = []
+for p, line in slots: pages[p - 1].append(line)
+surahs = [[s['name'], next(x[2] + 1 for x in ayahs if x[0] == s['number'])] for s in tz]
+json.dump({'surahs': surahs, 'ayahs': ayahs, 'pages': pages}, open('quran.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+print(len(ayahs), sum(len(p) for p in pages), [p for p in pages[75][-1:]], pages[76][0], pages[186][0])

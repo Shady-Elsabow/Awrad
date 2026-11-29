@@ -3,7 +3,7 @@ import { setAudioModeAsync } from 'expo-audio';
 import { Directory, File, Paths } from 'expo-file-system';
 import Q from './quran.json';
 
-export const ALL = Q.pages.flatMap((p, pi) => p.map(([s, a]) => ({ s, a, page: pi })));
+export const ALL = Q.ayahs.map(([s, a, page, juz]) => ({ s, a, page, juz }));
 export const indexOf = (s, a) => ALL.findIndex((x) => x.s === s && x.a === a);
 const pad = (n) => String(n).padStart(3, '0');
 const name = (s, a) => `${pad(s)}${pad(a)}.mp3`;
