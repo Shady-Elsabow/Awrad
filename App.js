@@ -59,6 +59,9 @@ function MushafLines({ lines, n, cur, onAyah }) {
 
 // Comfort mode: large text flowing ayah after ayah, with scrolling.
 function FlowText({ lines, cur, onAyah }) {
+  const sv = useRef(), lay = useRef({}), view = useRef({ y: 0, h: 0, c: 0 });
+  const [more, setMore] = useState(false); // more text below: show the scroll-down hint
+  const [measured, setMeasured] = useState(0);
   const groups = [];
   lines.forEach((l) => {
     if (l === 'b') return;
@@ -67,18 +70,37 @@ function FlowText({ lines, cur, onAyah }) {
     const items = groups[groups.length - 1].items;
     l.forEach(([k, t]) => (items.length && items[items.length - 1].k === k ? (items[items.length - 1].t += ' ' + t) : items.push({ k, t })));
   });
+  const check = () => { const v = view.current; setMore(v.c - v.y - v.h > 20); };
+  useEffect(safe(() => { // keep the highlighted ayah fully on screen (its position is estimated from its place in the text)
+    const gi = groups.findIndex((g) => g.items.some((x) => x.k === cur)), L = lay.current[gi], v = view.current;
+    if (gi < 0 || !L || L.ty == null || !v.h) return;
+    const items = groups[gi].items, total = items.reduce((n, x) => n + x.t.length, 0);
+    const off = items.slice(0, items.findIndex((x) => x.k === cur)).reduce((n, x) => n + x.t.length, 0);
+    const y0 = L.gy + L.ty + (off / total) * L.th, y1 = y0 + (items.find((x) => x.k === cur).t.length / total) * L.th;
+    if (y0 - 52 < v.y || y1 + 52 > v.y + v.h) sv.current?.scrollTo({ y: Math.max(0, y0 - 60), animated: true });
+  }), [cur, measured]);
   return (
-    <ScrollView contentContainerStyle={{ paddingVertical: 10 }}>
-      {groups.map((g, i) => (
-        <View key={i}>
-          {g.s && <Text style={[st.surah, { fontSize: 22 }]}>{Q.surahs[g.s - 1][0]}</Text>}
-          {g.s && g.s !== 1 && g.s !== 9 && <Text style={[st.qline, st.flow, { textAlign: 'center' }]}>{BASMALA}</Text>}
-          <Text style={[st.qline, st.flow]}>
-            {g.items.map(({ k, t }) => <Text key={k} onPress={() => onAyah(k)} style={k === cur && st.hl}>{t.replace(/ (\S+)$/, '\u00A0$1') + ' '}</Text>)}
-          </Text>
-        </View>
-      ))}
-    </ScrollView>
+    <View style={{ flex: 1 }}>
+      <ScrollView ref={sv} contentContainerStyle={{ paddingVertical: 10 }} scrollEventThrottle={100}
+        onScroll={(e) => { view.current.y = e.nativeEvent.contentOffset.y; check(); }}
+        onLayout={(e) => { view.current.h = e.nativeEvent.layout.height; check(); setMeasured((n) => n + 1); }}
+        onContentSizeChange={(w, h) => { view.current.c = h; check(); }}>
+        {groups.map((g, i) => (
+          <View key={i} onLayout={(e) => { lay.current[i] = { ...lay.current[i], gy: e.nativeEvent.layout.y }; setMeasured((n) => n + 1); }}>
+            {g.s && <Text style={[st.surah, { fontSize: 22 }]}>{Q.surahs[g.s - 1][0]}</Text>}
+            {g.s && g.s !== 1 && g.s !== 9 && <Text style={[st.qline, st.flow, { textAlign: 'center' }]}>{BASMALA}</Text>}
+            <Text style={[st.qline, st.flow]} onLayout={(e) => { lay.current[i] = { ...lay.current[i], ty: e.nativeEvent.layout.y, th: e.nativeEvent.layout.height }; setMeasured((n) => n + 1); }}>
+              {g.items.map(({ k, t }) => <Text key={k} onPress={() => onAyah(k)} style={k === cur && st.hl}>{t.replace(/ (\S+)$/, '\u00A0$1') + ' '}</Text>)}
+            </Text>
+          </View>
+        ))}
+      </ScrollView>
+      {more && (
+        <Pressable style={st.more} onPress={() => sv.current?.scrollTo({ y: view.current.y + view.current.h * 0.8, animated: true })}>
+          <MaterialIcons name="keyboard-double-arrow-down" size={26} color="#fff" />
+        </Pressable>
+      )}
+    </View>
   );
 }
 
@@ -186,6 +208,10 @@ function App() {
     <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: '#fdf6e3' }}>
       <View style={st.bar}>
         <Pressable style={st.barBtn} onPress={() => setModal('index')}><MaterialIcons name="menu" size={22} color="#fff" /><Text style={st.barTxt}>الفهرس</Text></Pressable>
+        <Pressable style={st.barBtn} onPress={() => update({ mode: cfg.mode === 'normal' ? 'comfort' : 'normal' })}>
+          <MaterialIcons name={cfg.mode === 'normal' ? 'zoom-in' : 'menu-book'} size={22} color="#fff" />
+          <Text style={st.barTxt}>{cfg.mode === 'normal' ? 'خط كبير' : 'الصفحة كاملة'}</Text>
+        </Pressable>
         <Pressable style={st.barBtn} onPress={() => setModal('settings')}><MaterialIcons name="settings" size={22} color="#fff" /><Text style={st.barTxt}>الإعدادات</Text></Pressable>
       </View>
       <FlatList ref={list} data={Q.pages} horizontal pagingEnabled inverted key={width + cfg.mode} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
@@ -246,11 +272,6 @@ function App() {
       <Modal visible={modal === 'settings'} onRequestClose={() => setModal(null)}>
         <SafeAreaProvider><SafeAreaView style={st.modal}>
           <View style={{ padding: 16 }}>
-            <Text style={st.title}>طريقة العرض</Text>
-            <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
-              <Btn t="مريح للعين (خط كبير)" on={() => update({ mode: 'comfort' })} style={cfg.mode !== 'comfort' && st.btn2} />
-              <Btn t="عادي (الصفحة كاملة)" on={() => update({ mode: 'normal' })} style={cfg.mode !== 'normal' && st.btn2} />
-            </View>
             <Text style={st.title}>القارئ: {reciterOf(cfg.reciter).name} ({reciterOf(cfg.reciter).bitrate})</Text>
             {cfg.downloaded[cfg.reciter]
               ? <Btn t="✓ محمّل — حذف التحميل" style={st.btn2} on={() => { deleteDownload(cfg.reciter); const d = { ...cfg.downloaded }; delete d[cfg.reciter]; update({ downloaded: d }); }} />
@@ -280,6 +301,7 @@ const st = StyleSheet.create({
   flow: { fontSize: 24, lineHeight: 52, textAlign: 'right' },
   hl: { backgroundColor: '#cfe3ef' },
   num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: '#8b6b2e', borderTopWidth: 1, borderColor: '#c9a85c' },
+  more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: 'rgba(139,107,46,0.85)', borderRadius: 20, padding: 4 },
   hp: { position: 'absolute', left: 14, padding: 6 },
   barBtn: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
   bar: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 10, backgroundColor: '#8b6b2e' },
