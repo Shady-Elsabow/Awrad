@@ -37,7 +37,13 @@
           }
         }
       ],
-      "expo-audio"
+      "expo-audio",
+      [
+        "expo-localization",
+        {
+          "supportsRTL": false
+        }
+      ]
     ]
   }
 }
