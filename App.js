@@ -4,7 +4,9 @@ import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import * as Font from 'expo-font';
 import Q from './quran.json';
+import QCF from './qcf-fonts';
 import RECITERS from './reciters.json'; // from everyayah.com/data/recitations.js
 import { ALL, indexOf, buildTracks, startPlaylist, downloadAll, deleteDownload, loadSettings, saveSettings } from './player';
 
@@ -13,7 +15,7 @@ const F = 'AmiriQuran_400Regular';
 const surahEnd = (k) => { let e = k; while (ALL[e + 1]?.s === ALL[k].s) e++; return e; };
 const COUNT = Q.surahs.map((_, i) => ALL.filter((x) => x.s === i + 1).length);
 const START = Q.pages.map((_, i) => ALL.findIndex((x) => x.page === i)); // first ayah index of each page
-const DEFAULT = { zoom: 1, audio: false, mode: 'comfort', reciter: 'Alafasy_64kbps', downloaded: {} };
+const DEFAULT = { audio: false, mode: 'comfort', reciter: 'Alafasy_64kbps', downloaded: {} };
 const reciterOf = (f) => RECITERS.find((r) => r.subfolder === f) || RECITERS[0];
 // Errors are swallowed (logged only) so nothing ever closes the app.
 const safe = (fn) => (...a) => { try { const r = fn(...a); r?.catch?.((e) => console.warn(e)); return r; } catch (e) { console.warn(e); } };
@@ -26,31 +28,24 @@ class Recover extends Component { // re-mounts the UI after a render error inste
 }
 
 const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
-const LEN = Q.pages.flatMap((p) => p.filter(Array.isArray).map((l) => l.reduce((n, x) => n + x[1].length, 0))).sort((a, b) => a - b);
-const SHORT = LEN[LEN.length >> 1] * 0.5; // lines shorter than half the median are centered, not stretched
-const W = Q.w.slice(2).flat().filter(Boolean).sort((a, b) => a - b);
-const FIT = W[Math.floor(W.length * 0.95)]; // font size: 95% of lines fit the width at full size
 
 // Normal mode: the 15 lines of the Madina mushaf, each line stretched to the full width.
-function MushafLines({ lines, n, cur, onAyah, zoom = 1 }) {
-  const widths = Q.w[n - 1]; // natural width of each line in em (scripts/measure-lines.js)
+function MushafLines({ n, cur, onAyah }) {
+  const lines = Q.v1[n - 1], name = 'p' + n; // glyph codes drawn with this page's own font
   const [box, setBox] = useState(null);
+  const [ready, setReady] = useState(Font.isLoaded(name));
+  useEffect(() => { if (!ready) Font.loadAsync({ [name]: QCF[n - 1] }).then(() => setReady(true)).catch((e) => console.warn(e)); }, []);
   const first = n <= 2; // pages 1-2: short centered lines
-  const fs = box ? Math.min((box.w / FIT) * zoom, box.h / 15 / 1.7) : 0; // capped so 15 lines fit; long lines shrink below
+  const fs = box ? Math.min((box.w * 0.98) / Math.max(...Q.w1[n - 1]), box.h / 15 / 1.6) : 0; // lines fill the width
   return (
     <View style={{ flex: 1, justifyContent: first ? 'center' : 'space-between' }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-      {fs > 0 && lines.map((l, i) => {
-        if (l === 'b') return <Text key={i} style={[st.qline, { fontSize: fs, textAlign: 'center' }]}>{BASMALA}</Text>;
-        if (typeof l === 'string') return <Text key={i} style={[st.surah, { fontSize: fs * 0.9, lineHeight: fs * 1.6 }]}>{Q.surahs[+l.slice(1) - 1][0]}</Text>;
-        const grow = !first && l.reduce((c, x) => c + x[1].length, 0) >= SHORT;
-        const f = Math.min(fs, (box.w * 0.99) / widths[i]);
+      {ready && fs > 0 && lines.map((l, i) => {
+        if (l === 'b') return <Text key={i} style={[st.qline, { fontSize: fs * 0.85, textAlign: 'center' }]}>{BASMALA}</Text>;
+        if (typeof l === 'string') return <Text key={i} style={[st.surah, { fontSize: fs * 0.8, lineHeight: fs * 1.5 }]}>{Q.surahs[+l.slice(1) - 1][0]}</Text>;
         return (
-          <View key={i} style={{ flexDirection: 'row-reverse', justifyContent: 'center', marginVertical: first ? fs * 0.4 : 0 }}>
-            {l.flatMap(([k, t]) => t.split(' ').map((w, j) => (
-              <Text key={k + '-' + j} onPress={() => onAyah(k)} numberOfLines={1}
-                style={[st.qline, { fontSize: f, lineHeight: fs * 1.7, textAlign: 'center', paddingHorizontal: grow ? 0 : f * 0.12 }, grow && { flexGrow: 1 }, k === cur && st.hl]}>{w}</Text>
-            )))}
-          </View>
+          <Text key={i} numberOfLines={1} style={{ fontFamily: name, fontSize: fs, lineHeight: fs * 1.6, textAlign: 'center', color: '#222', marginVertical: first ? fs * 0.3 : 0 }}>
+            {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} style={k === cur && st.hl}>{(j ? ' ' : '') + t}</Text>)}
+          </Text>
         );
       })}
     </View>
@@ -104,7 +99,7 @@ function FlowText({ lines, cur, onAyah }) {
   );
 }
 
-function Page({ lines, n, width, height, fit, cur, onAyah, zoom }) {
+function Page({ lines, n, width, height, fit, cur, onAyah }) {
   const a = ALL[START[n - 1]];
   return (
     <View style={[st.page, fit && st.pageFit, { width, height }]}>
@@ -112,7 +107,7 @@ function Page({ lines, n, width, height, fit, cur, onAyah, zoom }) {
         <Text style={st.headTxt}>{Q.surahs[a.s - 1][0]}</Text>
         <Text style={st.headTxt}>الجزء {ar(a.juz)}</Text>
       </View>
-      {fit ? <MushafLines lines={lines} n={n} cur={cur} onAyah={onAyah} zoom={zoom} /> : <FlowText lines={lines} cur={cur} onAyah={onAyah} />}
+      {fit ? <MushafLines n={n} cur={cur} onAyah={onAyah} /> : <FlowText lines={lines} cur={cur} onAyah={onAyah} />}
       <Text style={[st.num, fit && st.noLine]}>{ar(n)}</Text>
     </View>
   );
@@ -150,7 +145,6 @@ function App() {
   const cur = status.trackCount ? tracks.current[status.currentIndex]?.k : null;
   const update = (c) => setCfg((o) => { const n = { ...o, ...c }; saveSettings(n); return n; });
   const mark = cur ?? cfg.last; // highlighted ayah: the one playing, else the last one tapped/played
-  const maxZoom = listH ? Math.max(1, ((listH - 70) / 15 / 1.7) / ((width - 12) / FIT)) : 1; // largest size where 15 lines still fit
 
   useEffect(safe(() => {
     if (cur == null) return;
@@ -215,11 +209,11 @@ function App() {
         </Pressable>
         <Pressable style={st.barBtn} onPress={() => setModal('settings')}><MaterialIcons name="settings" size={22} color="#fff" /><Text style={st.barTxt}>الإعدادات</Text></Pressable>
       </View>
-      <FlatList ref={list} data={Q.pages} horizontal pagingEnabled inverted key={width + cfg.mode + cfg.zoom} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
+      <FlatList ref={list} data={Q.pages} horizontal pagingEnabled inverted key={width + cfg.mode} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
         keyExtractor={(_, i) => String(i)} initialNumToRender={2} windowSize={3} extraData={mark} initialScrollIndex={page.current}
         onMomentumScrollEnd={(e) => { page.current = Math.round(e.nativeEvent.contentOffset.x / width); }}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
-        renderItem={({ item, index: i }) => <Page lines={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={mark} onAyah={onAyah} zoom={cfg.zoom} />} />
+        renderItem={({ item, index: i }) => <Page lines={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={mark} onAyah={onAyah} />} />
       <View style={st.player}>
         <Pressable style={st.hp} onPress={toggleAudio}><MaterialIcons name={cfg.audio ? 'headset' : 'headset-off'} size={28} color="#fff" /></Pressable>
         {cfg.audio && <>
@@ -273,12 +267,6 @@ function App() {
       <Modal visible={modal === 'settings'} onRequestClose={() => setModal(null)}>
         <SafeAreaProvider><SafeAreaView style={st.modal}>
           <View style={{ padding: 16 }}>
-            <Text style={st.title}>حجم الخط في الوضع العادي</Text>
-            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 12 }}>
-              <Btn t="تكبير" on={() => update({ zoom: Math.min(maxZoom, +(cfg.zoom + 0.05).toFixed(2)) })} />
-              <Text style={st.rowTxt}>{ar(Math.round(cfg.zoom * 100))}٪</Text>
-              <Btn t="تصغير" on={() => update({ zoom: Math.max(0.8, +(cfg.zoom - 0.05).toFixed(2)) })} />
-            </View>
             <Text style={st.title}>القارئ: {reciterOf(cfg.reciter).name} ({reciterOf(cfg.reciter).bitrate})</Text>
             {cfg.downloaded[cfg.reciter]
               ? <Btn t="✓ محمّل — حذف التحميل" style={st.btn2} on={() => { deleteDownload(cfg.reciter); const d = { ...cfg.downloaded }; delete d[cfg.reciter]; update({ downloaded: d }); }} />
