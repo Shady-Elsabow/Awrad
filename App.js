@@ -7,6 +7,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import * as Font from 'expo-font';
 import Q from './quran.json';
 import QCF from './qcf-fonts';
+import { setReminders } from './reminders';
 import RECITERS from './reciters.json'; // from everyayah.com/data/recitations.js
 import { ALL, indexOf, buildTracks, startPlaylist, downloadAll, deleteDownload, loadSettings, saveSettings } from './player';
 
@@ -16,7 +17,7 @@ const surahEnd = (k) => { let e = k; while (ALL[e + 1]?.s === ALL[k].s) e++; ret
 const COUNT = Q.surahs.map((_, i) => ALL.filter((x) => x.s === i + 1).length);
 const START = Q.pages.map((_, i) => ALL.findIndex((x) => x.page === i)); // first ayah index of each page
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
-const DEFAULT = { goal: 2, streak: 0, read: {}, rate: 1, audio: false, mode: 'comfort', reciter: 'Husary_64kbps', downloaded: {} };
+const DEFAULT = { reminders: true, goal: 2, streak: 0, read: {}, rate: 1, audio: false, mode: 'comfort', reciter: 'Husary_64kbps', downloaded: {} };
 const reciterOf = (f) => RECITERS.find((r) => r.subfolder === f) || RECITERS[0];
 // Errors are swallowed (logged only) so nothing ever closes the app.
 const safe = (fn) => (...a) => { try { const r = fn(...a); r?.catch?.((e) => console.warn(e)); return r; } catch (e) { console.warn(e); } };
@@ -194,6 +195,7 @@ function App() {
     saveSettings(n); return n;
   });
   useEffect(() => { visit(page.current); }, []);
+  useEffect(() => { setReminders(cfg.reminders).catch((e) => console.warn(e)); }, [cfg.reminders]); // asks for permission on first launch
   const mark = cur ?? cfg.last; // highlighted ayah: the one playing, else the last one tapped/played
 
   useEffect(safe(() => {
@@ -352,6 +354,12 @@ function App() {
           <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
             <Btn t="الصفحة كاملة" on={() => update({ mode: 'normal' })} style={[{ flex: 1 }, cfg.mode !== 'normal' && st.btn2]} />
             <Btn t="خط كبير" on={() => update({ mode: 'comfort' })} style={[{ flex: 1 }, cfg.mode !== 'comfort' && st.btn2]} />
+          </View>
+          <Text style={st.sub}>تذكير القراءة</Text>
+          <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 14 }]}>٣ إشعارات يوميًا: ١٢:٣٠ ظهرًا، ٨:٠٠ مساءً، ٢:٠٠ ليلًا</Text>
+          <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
+            <Btn t="مفعّل" on={() => update({ reminders: true })} style={[{ flex: 1 }, !cfg.reminders && st.btn2]} />
+            <Btn t="متوقف" on={() => update({ reminders: false })} style={[{ flex: 1 }, cfg.reminders && st.btn2]} />
           </View>
           <Text style={st.sub}>المداومة</Text>
           <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6 }}>
