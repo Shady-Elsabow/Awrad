@@ -17,7 +17,7 @@ const surahEnd = (k) => { let e = k; while (ALL[e + 1]?.s === ALL[k].s) e++; ret
 const COUNT = Q.surahs.map((_, i) => ALL.filter((x) => x.s === i + 1).length);
 const START = Q.pages.map((_, i) => ALL.findIndex((x) => x.page === i)); // first ayah index of each page
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
-const DEFAULT = { reminders: true, goal: 2, streak: 0, read: {}, rate: 1, audio: false, mode: 'comfort', reciter: 'Husary_64kbps', downloaded: {} };
+const DEFAULT = { tafsir: 16, reminders: true, goal: 2, streak: 0, read: {}, rate: 1, audio: false, mode: 'comfort', reciter: 'Husary_64kbps', downloaded: {} };
 const reciterOf = (f) => RECITERS.find((r) => r.subfolder === f) || RECITERS[0];
 // Errors are swallowed (logged only) so nothing ever closes the app.
 const safe = (fn) => (...a) => { try { const r = fn(...a); r?.catch?.((e) => console.warn(e)); return r; } catch (e) { console.warn(e); } };
@@ -132,6 +132,50 @@ const shareMessage = (from, to) => {
   const { s, a } = ALL[from], ref = from === to ? ar(a) : `${ar(a)}-${ar(ALL[to].a)}`;
   return `﴿${parts.join(' ')}﴾\n[${Q.surahs[s - 1][0]}: ${ref}]\n\nحمّل تطبيق القرآن الكريم يوميًا:\n${APP_LINK}`;
 };
+
+// Tafsir: Al-Muyassar is bundled (offline); the others are fetched per page from api.quran.com.
+const TAFSIRS = [[16, 'التفسير الميسر'], [91, 'تفسير السعدي'], [14, 'تفسير ابن كثير'], [94, 'تفسير البغوي'], [93, 'التفسير الوسيط (طنطاوي)'], [90, 'تفسير القرطبي'], [15, 'تفسير الطبري']];
+const stripHtml = (h) => (h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+const tafsirApi = (path) => fetch('https://api.quran.com/api/v4/tafsirs/' + path).then((r) => r.json());
+function Tafsir({ n, id, onClose }) {
+  const first = START[n - 1], last = (START[n] ?? ALL.length) - 1;
+  const [rows, setRows] = useState(null); // [{ ks: [ayah indexes], text }]; an ayah without its own text is explained with the previous one
+  const [err, setErr] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const build = (get) => { const g = []; for (let k = first; k <= last; k++) { const t = get(k); if (t || !g.length) g.push({ ks: [k], text: t }); else g[g.length - 1].ks.push(k); } return g; };
+    (async () => {
+      if (id === 16) {
+        const M = require('./tafsir-muyassar.json'); let f = first; while (f > 0 && !M[f]) f--;
+        return setRows(build((k) => (k === first ? M[f] : M[k])));
+      }
+      const by = {};
+      for (let pg = 1; pg; ) { const d = await tafsirApi(`${id}/by_page/${n}?per_page=50&page=${pg}`); d.tafsirs.forEach((t) => { by[t.verse_key] = stripHtml(t.text); }); pg = d.pagination?.next_page; }
+      const key = (k) => `${ALL[k].s}:${ALL[k].a}`;
+      if (!by[key(first)]) by[key(first)] = stripHtml((await tafsirApi(`${id}/by_ayah/${key(first)}`)).tafsir?.text);
+      if (live) setRows(build((k) => by[key(k)]));
+    })().catch((e) => { console.warn(e); if (live) setErr(true); });
+    return () => { live = false; };
+  }, [n, id]);
+  return (
+    <SafeAreaProvider><SafeAreaView style={st.modal}>
+      <View style={[st.bar, { alignItems: 'center' }]}>
+        <Text style={st.barTxt}>{TAFSIRS.find((t) => t[0] === id)?.[1]} - صفحة {ar(n)}</Text>
+        <Pressable style={st.barBtn} onPress={onClose}><MaterialIcons name="close" size={22} color="#fff" /><Text style={st.barTxt}>إخفاء التفسير</Text></Pressable>
+      </View>
+      <ScrollView contentContainerStyle={{ padding: 16 }}>
+        {err && <Text style={[st.rowTxt, { textAlign: 'center' }]}>تعذر تحميل التفسير، تأكد من الاتصال بالإنترنت</Text>}
+        {!rows && !err && <Text style={[st.rowTxt, { textAlign: 'center' }]}>جاري تحميل التفسير…</Text>}
+        {rows?.map((g) => (
+          <View key={g.ks[0]} style={{ marginBottom: 18 }}>
+            <Text style={[st.qline, { fontSize: 21, lineHeight: 44, textAlign: 'right', color: '#0f4f2a' }]}>{g.ks.map((k) => `${ayahText(k)} ${ar(ALL[k].a)}`).join(' ')}</Text>
+            <Text style={{ fontSize: 17, lineHeight: 30, textAlign: 'right', color: '#1d2b22', writingDirection: 'rtl' }}>{g.text}</Text>
+          </View>
+        ))}
+      </ScrollView>
+    </SafeAreaView></SafeAreaProvider>
+  );
+}
 
 function Page({ lines, n, width, height, fit, cur, onAyah, onShare, marked, onMark }) {
   const a = ALL[START[n - 1]];
@@ -256,6 +300,7 @@ function App() {
     <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: '#fffdf7' }}>
       <View style={st.bar}>
         <Pressable style={st.barBtn} onPress={() => setModal('index')}><MaterialIcons name="menu" size={22} color="#fff" /><Text style={st.barTxt}>الفهرس</Text></Pressable>
+        <Pressable style={st.barBtn} onPress={() => setModal('tafsir')}><MaterialIcons name="menu-book" size={20} color="#fff" /><Text style={st.barTxt}>التفسير</Text></Pressable>
         <Pressable style={st.barBtn} onPress={() => update({ mode: cfg.mode === 'normal' ? 'comfort' : 'normal' })}>
           <MaterialIcons name="visibility" size={22} color="#fff" />
           <Text style={st.barTxt}>{cfg.mode === 'normal' ? 'خط كبير' : 'الصفحة كاملة'}</Text>
@@ -333,6 +378,10 @@ function App() {
         </Modal></SafeAreaView></SafeAreaProvider>
       </Modal>
 
+      <Modal visible={modal === 'tafsir'} onRequestClose={() => setModal(null)}>
+        {modal === 'tafsir' && <Tafsir n={page.current + 1} id={cfg.tafsir} onClose={() => setModal(null)} />}
+      </Modal>
+
       <Modal visible={!!share} transparent animationType="fade" onRequestClose={() => setShare(null)}>
         <Pressable style={st.dim} onPress={() => setShare(null)}>
           {share && <Pressable style={[st.popup, { height: undefined, padding: 14 }]} onPress={() => {}}>
@@ -348,13 +397,18 @@ function App() {
       </Modal>
 
       <Modal visible={modal === 'settings'} onRequestClose={() => setModal(null)}>
-        <SafeAreaProvider><SafeAreaView style={st.modal}><View style={{ padding: 16 }}>
+        <SafeAreaProvider><SafeAreaView style={st.modal}><ScrollView contentContainerStyle={{ padding: 16 }}>
           <Text style={st.title}>الإعدادات</Text>
           <Text style={st.sub}>طريقة العرض</Text>
           <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
             <Btn t="الصفحة كاملة" on={() => update({ mode: 'normal' })} style={[{ flex: 1 }, cfg.mode !== 'normal' && st.btn2]} />
             <Btn t="خط كبير" on={() => update({ mode: 'comfort' })} style={[{ flex: 1 }, cfg.mode !== 'comfort' && st.btn2]} />
           </View>
+          <Text style={st.sub}>التفسير</Text>
+          <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6 }}>
+            {TAFSIRS.map(([id, name]) => <Btn key={id} t={name} on={() => update({ tafsir: id })} style={[{ marginTop: 0, paddingHorizontal: 10 }, cfg.tafsir !== id && st.btn2]} />)}
+          </View>
+          <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>الميسر يعمل بدون إنترنت، وباقي التفاسير تحتاج إنترنت</Text>
           <Text style={st.sub}>تذكير القراءة</Text>
           <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 14 }]}>٣ إشعارات يوميًا: ١٢:٣٠ ظهرًا، ٨:٠٠ مساءً، ٢:٠٠ ليلًا</Text>
           <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
@@ -370,7 +424,7 @@ function App() {
           <Text style={[st.rowTxt, { textAlign: 'right', marginTop: 10 }]}>التزامك بالهدف آخر ٧ أيام</Text>
           <WeekChart read={cfg.read || {}} goal={cfg.goal} />
           <Btn t="إغلاق" on={() => setModal(null)} style={[st.btn2, { marginTop: 24 }]} />
-        </View></SafeAreaView></SafeAreaProvider>
+        </ScrollView></SafeAreaView></SafeAreaProvider>
       </Modal>
 
       <Modal visible={modal === 'reciter'} transparent animationType="fade" onRequestClose={() => setModal(null)}>
@@ -416,7 +470,7 @@ const st = StyleSheet.create({
   rcTxt: { color: '#fff', fontSize: 13, textAlign: 'right', flexShrink: 1 },
   barBtn: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
   bar: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 10, backgroundColor: '#1b6e3c' },
-  barTxt: { color: '#fff', fontSize: 16 },
+  barTxt: { color: '#fff', fontSize: 14 },
   player: { flexDirection: 'row-reverse', alignItems: 'center', padding: 8, backgroundColor: '#1b6e3c' },
   btn: { backgroundColor: '#1b6e3c', borderRadius: 6, paddingVertical: 8, paddingHorizontal: 14, marginTop: 8, alignItems: 'center', borderWidth: 1, borderColor: '#e3f1e7' },
   btn2: { backgroundColor: '#5f9a72' },
