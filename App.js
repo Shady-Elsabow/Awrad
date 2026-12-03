@@ -100,7 +100,7 @@ function FlowText({ lines, cur, onAyah }) {
   );
 }
 
-function Page({ lines, n, width, height, fit, cur, onAyah }) {
+function Page({ lines, n, width, height, fit, cur, onAyah, marked, onMark }) {
   const a = ALL[START[n - 1]];
   return (
     <View style={[st.page, fit && st.pageFit, { width, height }]}>
@@ -108,6 +108,10 @@ function Page({ lines, n, width, height, fit, cur, onAyah }) {
         <Text style={st.headTxt}>{Q.surahs[a.s - 1][0]}</Text>
         <Text style={st.headTxt}>الجزء {ar(a.juz)}</Text>
       </View>
+      {/* bookmark ribbon, like the thread in a printed mushaf */}
+      <Pressable onPress={onMark} hitSlop={12} style={st.ribbon}>
+        <MaterialIcons name={marked ? 'bookmark' : 'bookmark-border'} size={marked ? 40 : 26} color={marked ? '#b3261e' : '#7fb08f'} />
+      </Pressable>
       {fit ? <MushafLines n={n} cur={cur} onAyah={onAyah} /> : <FlowText lines={lines} cur={cur} onAyah={onAyah} />}
       <Text style={[st.num, fit && st.noLine]}>{ar(n)}</Text>
     </View>
@@ -214,10 +218,11 @@ function App() {
         <Pressable style={st.barBtn} onPress={() => setModal('settings')}><MaterialIcons name="settings" size={22} color="#fff" /><Text style={st.barTxt}>الإعدادات</Text></Pressable>
       </View>
       <FlatList ref={list} data={Q.pages} horizontal pagingEnabled inverted key={width + cfg.mode} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
-        keyExtractor={(_, i) => String(i)} initialNumToRender={2} windowSize={3} extraData={mark} initialScrollIndex={page.current}
+        keyExtractor={(_, i) => String(i)} initialNumToRender={2} windowSize={3} extraData={[mark, cfg.bookmark]} initialScrollIndex={page.current}
         onMomentumScrollEnd={(e) => { page.current = Math.round(e.nativeEvent.contentOffset.x / width); }}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
-        renderItem={({ item, index: i }) => <Page lines={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={mark} onAyah={onAyah} />} />
+        renderItem={({ item, index: i }) => <Page lines={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={mark} onAyah={onAyah}
+          marked={cfg.bookmark === i} onMark={() => update({ bookmark: cfg.bookmark === i ? null : i })} />} />
       <Animated.View style={{ height: barH }}>{/* the bar sinks when audio is off; the headphones tab stays */}
         <View style={{ flex: 1, overflow: 'hidden' }}><View style={[st.player, { height: 60 }]}>
         <Pressable style={st.rc} onPress={() => setModal('reciter')}>
@@ -238,6 +243,12 @@ function App() {
 
       <Modal visible={modal === 'index'} onRequestClose={() => setModal(null)}>
         <SafeAreaProvider><SafeAreaView style={st.modal}>
+          {cfg.bookmark != null && (
+            <Pressable onPress={() => go(cfg.bookmark + 1)} style={[st.row, { backgroundColor: '#fbeaea' }]}>
+              <Text style={[st.rowTxt, { color: '#b3261e', fontWeight: 'bold' }]}>العلامة: {Q.surahs[ALL[START[cfg.bookmark]].s - 1][0]}</Text>
+              <Text style={[st.rowTxt, { color: '#b3261e' }]}>صفحة {ar(cfg.bookmark + 1)}</Text>
+            </Pressable>
+          )}
           <FlatList data={Q.surahs} keyExtractor={(_, i) => String(i)}
             renderItem={({ item: [name, p], index: i }) => (
               <Pressable onPress={() => go(p)} style={st.row}>
@@ -323,6 +334,7 @@ const st = StyleSheet.create({
   hl: { backgroundColor: '#cfe3ef' },
   num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: '#1b6e3c', borderTopWidth: 1, borderColor: '#7fb08f' },
   more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: 'rgba(27,110,60,0.85)', borderRadius: 20, padding: 4 },
+  ribbon: { position: 'absolute', top: 0, alignSelf: 'center', zIndex: 2 },
   hp: { position: 'absolute', left: 8, top: -32, width: 44, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1b6e3c', borderTopLeftRadius: 12, borderTopRightRadius: 12 }, // tab sticking up from the bar
   rc: { flexDirection: 'row-reverse', alignItems: 'center', width: 90 }, // reciter name, bottom-right corner: opens the picker
   pbtn: { paddingHorizontal: 9, paddingVertical: 5, marginTop: 0 },
