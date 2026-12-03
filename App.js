@@ -215,14 +215,16 @@ function App() {
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         renderItem={({ item, index: i }) => <Page lines={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={mark} onAyah={onAyah} />} />
       <View style={st.player}>
-        <Pressable style={st.rc} onPress={() => setModal('reciter')}><MaterialIcons name="record-voice-over" size={28} color="#fff" /></Pressable>
-        <Pressable style={st.hp} onPress={toggleAudio}><MaterialIcons name={cfg.audio ? 'headset' : 'headset-off'} size={28} color="#fff" /></Pressable>
-        {cfg.audio && <>
-          <Ico n="skip-next" on={() => skip(-1)} />
-          <Ico n={status.playing ? 'pause' : 'play-arrow'} on={() => (status.playing ? pl.pause() : status.trackCount ? pl.play() : onAyah(ALL[cfg.last]?.page === page.current ? cfg.last : START[page.current]))} />
-          <Ico n="skip-previous" on={() => skip(1)} />
-          <Ico n="repeat" on={() => setModal('repeat')} />
-        </>}
+        <Pressable style={st.rc} onPress={() => setModal('reciter')}>
+          <Text style={st.rcTxt} numberOfLines={2}>{reciterOf(cfg.reciter).name}</Text><MaterialIcons name="arrow-drop-up" size={20} color="#fff" />
+        </Pressable>
+        <View style={{ flex: 1, flexDirection: 'row-reverse', justifyContent: 'center', gap: 8 }}>{cfg.audio && <>
+          <Ico n="skip-next" style={st.pbtn} on={() => skip(-1)} />
+          <Ico n={status.playing ? "pause" : "play-arrow"} style={st.pbtn} on={() => (status.playing ? pl.pause() : status.trackCount ? pl.play() : onAyah(ALL[cfg.last]?.page === page.current ? cfg.last : START[page.current]))} />
+          <Ico n="skip-previous" style={st.pbtn} on={() => skip(1)} />
+          <Ico n="repeat" style={st.pbtn} on={() => setModal("repeat")} />
+        </>}</View>
+        <Pressable style={{ padding: 4 }} onPress={toggleAudio}><MaterialIcons name={cfg.audio ? 'headset' : 'headset-off'} size={28} color="#fff" /></Pressable>
       </View>
 
       <Modal visible={modal === 'index'} onRequestClose={() => setModal(null)}>
@@ -277,22 +279,24 @@ function App() {
         </View></SafeAreaView></SafeAreaProvider>
       </Modal>
 
-      <Modal visible={modal === 'reciter'} onRequestClose={() => setModal(null)}>
-        <SafeAreaProvider><SafeAreaView style={st.modal}>
-          <View style={{ padding: 16 }}>
-            <Text style={st.title}>القارئ: {reciterOf(cfg.reciter).name}</Text>
+      <Modal visible={modal === 'reciter'} transparent animationType="fade" onRequestClose={() => setModal(null)}>
+        <Pressable style={st.dim} onPress={() => setModal(null)}>
+          <Pressable style={st.popup} onPress={() => {}}>
+          <View style={{ padding: 12 }}>
+            <Text style={[st.title, { marginTop: 0 }]}>اختيار القارئ</Text>
             {cfg.downloaded[cfg.reciter]
               ? <Btn t="✓ محمّل — حذف التحميل" style={st.btn2} on={() => { deleteDownload(cfg.reciter); const d = { ...cfg.downloaded }; delete d[cfg.reciter]; update({ downloaded: d }); }} />
               : dl == null ? <Btn t="تحميل المصحف كامل بصوت هذا القارئ" on={download} />
                 : <Btn t={`جاري التحميل ${ar(Math.floor(dl * 100))}٪ — إلغاء`} style={st.btn2} on={() => { cancel.current = true; }} />}
-            <Btn t="إغلاق" on={() => setModal(null)} style={st.btn2} />
           </View>
-          <FlatList data={RECITERS} keyExtractor={(r) => r.subfolder}
+          <FlatList data={RECITERS} keyExtractor={(r) => r.subfolder} initialScrollIndex={Math.max(0, RECITERS.findIndex((r) => r.subfolder === cfg.reciter) - 3)}
+            getItemLayout={(_, i) => ({ length: 52, offset: 52 * i, index: i })}
             renderItem={({ item: r }) => (
-              <Pressable onPress={() => dl == null && update({ reciter: r.subfolder })} style={[st.row, r.subfolder === cfg.reciter && { backgroundColor: '#e3f1e7' }]}>
-                <Text style={st.rowTxt}>{r.name}</Text>{cfg.downloaded[r.subfolder] && <Text style={st.rowTxt}>✓ محمّل</Text>}
+              <Pressable onPress={() => { if (dl == null) { update({ reciter: r.subfolder }); setModal(null); } }} style={[st.prow, { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' }, r.subfolder === cfg.reciter && { backgroundColor: '#e3f1e7' }]}>
+                <Text style={st.rowTxt}>{r.name}</Text>{cfg.downloaded[r.subfolder] && <Text style={st.rowTxt}>✓</Text>}
               </Pressable>)} />
-        </SafeAreaView></SafeAreaProvider>
+          </Pressable>
+        </Pressable>
       </Modal>
     </SafeAreaView></SafeAreaProvider>
   );
@@ -311,11 +315,13 @@ const st = StyleSheet.create({
   num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: '#1b6e3c', borderTopWidth: 1, borderColor: '#7fb08f' },
   more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: 'rgba(27,110,60,0.85)', borderRadius: 20, padding: 4 },
   hp: { position: 'absolute', left: 14, padding: 6 },
-  rc: { position: 'absolute', right: 14, padding: 6 }, // reciter picker, bottom-right corner
+  rc: { flexDirection: 'row-reverse', alignItems: 'center', width: 96 }, // reciter name, bottom-right corner: opens the picker
+  pbtn: { paddingHorizontal: 9, marginTop: 0 },
+  rcTxt: { color: '#fff', fontSize: 13, textAlign: 'right', flexShrink: 1 },
   barBtn: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
   bar: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 10, backgroundColor: '#1b6e3c' },
   barTxt: { color: '#fff', fontSize: 16 },
-  player: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 60, padding: 8, backgroundColor: '#1b6e3c' },
+  player: { flexDirection: 'row-reverse', alignItems: 'center', minHeight: 60, padding: 8, backgroundColor: '#1b6e3c' },
   btn: { backgroundColor: '#1b6e3c', borderRadius: 6, paddingVertical: 8, paddingHorizontal: 14, marginTop: 8, alignItems: 'center', borderWidth: 1, borderColor: '#e3f1e7' },
   btn2: { backgroundColor: '#5f9a72' },
   btnTxt: { color: '#fff', fontSize: 16 },

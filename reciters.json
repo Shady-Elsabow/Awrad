@@ -1,8 +1,8 @@
 [
 {
-"subfolder": "Ibrahim_Akhdar_64kbps",
+"subfolder": "Ibrahim_Akhdar_32kbps",
 "name": "إبراهيم الأخضر",
-"bitrate": "جودة ٦٤"
+"bitrate": "جودة ٣٢"
 },
 {
 "subfolder": "warsh/warsh_ibrahim_aldosary_128kbps",
@@ -160,9 +160,9 @@
 "bitrate": "جودة ٦٤"
 },
 {
-"subfolder": "Menshawi_32kbps",
+"subfolder": "Menshawi_16kbps",
 "name": "محمد صديق المنشاوي",
-"bitrate": "جودة ٣٢"
+"bitrate": "جودة ١٦"
 },
 {
 "subfolder": "Minshawy_Mujawwad_64kbps",
