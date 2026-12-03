@@ -15,7 +15,7 @@ const F = 'AmiriQuran_400Regular';
 const surahEnd = (k) => { let e = k; while (ALL[e + 1]?.s === ALL[k].s) e++; return e; };
 const COUNT = Q.surahs.map((_, i) => ALL.filter((x) => x.s === i + 1).length);
 const START = Q.pages.map((_, i) => ALL.findIndex((x) => x.page === i)); // first ayah index of each page
-const DEFAULT = { audio: false, mode: 'comfort', reciter: 'Alafasy_64kbps', downloaded: {} };
+const DEFAULT = { audio: false, mode: 'comfort', reciter: 'Husary_64kbps', downloaded: {} };
 const reciterOf = (f) => RECITERS.find((r) => r.subfolder === f) || RECITERS[0];
 // Errors are swallowed (logged only) so nothing ever closes the app.
 const safe = (fn) => (...a) => { try { const r = fn(...a); r?.catch?.((e) => console.warn(e)); return r; } catch (e) { console.warn(e); } };
