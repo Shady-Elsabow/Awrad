@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "أوراد",
+    "name": "القرآن الكريم يوميًا",
     "slug": "awrad",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -12,7 +12,7 @@
     "android": {
       "package": "com.awrad.quran",
       "adaptiveIcon": {
-        "backgroundColor": "#fdf6e3",
+        "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

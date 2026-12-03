@@ -103,7 +103,7 @@ function Page({ lines, n, width, height, fit, cur, onAyah }) {
   const a = ALL[START[n - 1]];
   return (
     <View style={[st.page, fit && st.pageFit, { width, height }]}>
-      <View style={[st.head, fit && st.noLine]}>
+      <View style={st.head}>
         <Text style={st.headTxt}>{Q.surahs[a.s - 1][0]}</Text>
         <Text style={st.headTxt}>الجزء {ar(a.juz)}</Text>
       </View>
@@ -200,7 +200,7 @@ function App() {
   };
 
   return (
-    <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: '#fdf6e3' }}>
+    <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: '#fffdf7' }}>
       <View style={st.bar}>
         <Pressable style={st.barBtn} onPress={() => setModal('index')}><MaterialIcons name="menu" size={22} color="#fff" /><Text style={st.barTxt}>الفهرس</Text></Pressable>
         <Pressable style={st.barBtn} onPress={() => update({ mode: cfg.mode === 'normal' ? 'comfort' : 'normal' })}>
@@ -255,7 +255,7 @@ function App() {
               <FlatList data={Q.surahs} keyExtractor={(_, i) => String(i)} initialScrollIndex={Math.max(0, rep[pick] - 3) || 0}
                 getItemLayout={(_, i) => ({ length: 52, offset: 52 * i, index: i })}
                 renderItem={({ item: [name], index: i }) => (
-                  <Pressable style={[st.prow, rep[pick] === i + 1 && { backgroundColor: '#efe0b9' }]}
+                  <Pressable style={[st.prow, rep[pick] === i + 1 && { backgroundColor: '#e3f1e7' }]}
                     onPress={() => { setRep(pick === 'fs' ? { ...rep, fs: i + 1, fa: 1 } : { ...rep, ts: i + 1, ta: COUNT[i] }); setPick(null); }}>
                     <Text style={st.rowTxt}>{ar(i + 1)}. {name}</Text>
                   </Pressable>)} />
@@ -276,7 +276,7 @@ function App() {
           </View>
           <FlatList data={RECITERS} keyExtractor={(r) => r.subfolder}
             renderItem={({ item: r }) => (
-              <Pressable onPress={() => dl == null && update({ reciter: r.subfolder })} style={[st.row, r.subfolder === cfg.reciter && { backgroundColor: '#efe0b9' }]}>
+              <Pressable onPress={() => dl == null && update({ reciter: r.subfolder })} style={[st.row, r.subfolder === cfg.reciter && { backgroundColor: '#e3f1e7' }]}>
                 <Text style={st.rowTxt}>{r.name}</Text><Text style={st.rowTxt}>{r.bitrate}{cfg.downloaded[r.subfolder] ? ' ✓' : ''}</Text>
               </Pressable>)} />
         </SafeAreaView></SafeAreaProvider>
@@ -289,32 +289,32 @@ const st = StyleSheet.create({
   page: { paddingHorizontal: 24, paddingVertical: 16 },
   pageFit: { paddingHorizontal: 6, paddingVertical: 4 },
   noLine: { borderTopWidth: 0, borderBottomWidth: 0 },
-  head: { flexDirection: 'row-reverse', justifyContent: 'space-between', borderBottomWidth: 1, borderColor: '#c9a85c' },
-  headTxt: { fontFamily: F, fontSize: 16, color: '#8b6b2e', paddingTop: 4 },
-  surah: { fontFamily: F, textAlign: 'center', color: '#5b3d0a', backgroundColor: '#efe0b9', borderWidth: 2, borderColor: '#8b6b2e', borderRadius: 4, marginVertical: 6 },
+  head: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#e3f1e7', borderWidth: 1.5, borderColor: '#1b6e3c', borderRadius: 22, paddingHorizontal: 16, marginBottom: 6 }, // ornamental band like printed mushafs
+  headTxt: { fontFamily: F, fontSize: 16, color: '#0f4f2a', paddingVertical: 3 },
+  surah: { fontFamily: F, textAlign: 'center', color: '#0f4f2a', backgroundColor: '#e3f1e7', borderWidth: 1.5, borderColor: '#1b6e3c', borderRadius: 22, marginVertical: 6, overflow: 'hidden' },
   qline: { fontFamily: 'Hafs', color: '#222', writingDirection: 'rtl' },
   flow: { fontSize: 24, lineHeight: 52, textAlign: 'right' },
   hl: { backgroundColor: '#cfe3ef' },
-  num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: '#8b6b2e', borderTopWidth: 1, borderColor: '#c9a85c' },
-  more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: 'rgba(139,107,46,0.85)', borderRadius: 20, padding: 4 },
+  num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: '#1b6e3c', borderTopWidth: 1, borderColor: '#7fb08f' },
+  more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: 'rgba(27,110,60,0.85)', borderRadius: 20, padding: 4 },
   hp: { position: 'absolute', left: 14, padding: 6 },
   barBtn: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
-  bar: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 10, backgroundColor: '#8b6b2e' },
+  bar: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 10, backgroundColor: '#1b6e3c' },
   barTxt: { color: '#fff', fontSize: 16 },
-  player: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 60, padding: 8, backgroundColor: '#8b6b2e' },
-  btn: { backgroundColor: '#8b6b2e', borderRadius: 6, paddingVertical: 8, paddingHorizontal: 14, marginTop: 8, alignItems: 'center', borderWidth: 1, borderColor: '#efe0b9' },
-  btn2: { backgroundColor: '#b59a63' },
+  player: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 60, padding: 8, backgroundColor: '#1b6e3c' },
+  btn: { backgroundColor: '#1b6e3c', borderRadius: 6, paddingVertical: 8, paddingHorizontal: 14, marginTop: 8, alignItems: 'center', borderWidth: 1, borderColor: '#e3f1e7' },
+  btn2: { backgroundColor: '#5f9a72' },
   btnTxt: { color: '#fff', fontSize: 16 },
-  modal: { flex: 1, backgroundColor: '#fdf6e3' },
-  title: { fontFamily: F, fontSize: 20, color: '#5b3d0a', marginTop: 12, textAlign: 'right' },
-  sub: { fontSize: 16, color: '#8b6b2e', marginTop: 12, textAlign: 'right', fontWeight: 'bold' },
+  modal: { flex: 1, backgroundColor: '#fffdf7' },
+  title: { fontFamily: F, fontSize: 20, color: '#0f4f2a', marginTop: 12, textAlign: 'right' },
+  sub: { fontSize: 16, color: '#1b6e3c', marginTop: 12, textAlign: 'right', fontWeight: 'bold' },
   field: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
   step: { marginTop: 0, paddingHorizontal: 6, paddingVertical: 4 },
-  input: { borderWidth: 1, borderColor: '#c9a85c', borderRadius: 6, width: 64, padding: 6, textAlign: 'center', backgroundColor: '#fff', fontSize: 16 },
-  pickTxt: { fontFamily: F, fontSize: 18, color: '#5b3d0a', borderWidth: 1, borderColor: '#c9a85c', borderRadius: 6, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: '#fff', minWidth: 150, textAlign: 'center' },
+  input: { borderWidth: 1, borderColor: '#7fb08f', borderRadius: 6, width: 64, padding: 6, textAlign: 'center', backgroundColor: '#fff', fontSize: 16 },
+  pickTxt: { fontFamily: F, fontSize: 18, color: '#0f4f2a', borderWidth: 1, borderColor: '#7fb08f', borderRadius: 6, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: '#fff', minWidth: 150, textAlign: 'center' },
   dim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center' },
-  popup: { width: '80%', height: '70%', backgroundColor: '#fdf6e3', borderRadius: 12, overflow: 'hidden' },
-  prow: { height: 52, justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: 16, borderBottomWidth: 1, borderColor: '#e5d5a8' },
-  row: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 14, borderBottomWidth: 1, borderColor: '#e5d5a8' },
-  rowTxt: { fontFamily: F, fontSize: 18, color: '#3b2a0a' },
+  popup: { width: '80%', height: '70%', backgroundColor: '#fffdf7', borderRadius: 12, overflow: 'hidden' },
+  prow: { height: 52, justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: 16, borderBottomWidth: 1, borderColor: '#d6e8dc' },
+  row: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 14, borderBottomWidth: 1, borderColor: '#d6e8dc' },
+  rowTxt: { fontFamily: F, fontSize: 18, color: '#1d2b22' },
 });
