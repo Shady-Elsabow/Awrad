@@ -215,6 +215,7 @@ function App() {
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         renderItem={({ item, index: i }) => <Page lines={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={mark} onAyah={onAyah} />} />
       <View style={st.player}>
+        <Pressable style={st.rc} onPress={() => setModal('reciter')}><MaterialIcons name="record-voice-over" size={28} color="#fff" /></Pressable>
         <Pressable style={st.hp} onPress={toggleAudio}><MaterialIcons name={cfg.audio ? 'headset' : 'headset-off'} size={28} color="#fff" /></Pressable>
         {cfg.audio && <>
           <Ico n="skip-next" on={() => skip(-1)} />
@@ -265,9 +266,21 @@ function App() {
       </Modal>
 
       <Modal visible={modal === 'settings'} onRequestClose={() => setModal(null)}>
+        <SafeAreaProvider><SafeAreaView style={st.modal}><View style={{ padding: 16 }}>
+          <Text style={st.title}>الإعدادات</Text>
+          <Text style={st.sub}>طريقة العرض</Text>
+          <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
+            <Btn t="الصفحة كاملة" on={() => update({ mode: 'normal' })} style={[{ flex: 1 }, cfg.mode !== 'normal' && st.btn2]} />
+            <Btn t="خط كبير" on={() => update({ mode: 'comfort' })} style={[{ flex: 1 }, cfg.mode !== 'comfort' && st.btn2]} />
+          </View>
+          <Btn t="إغلاق" on={() => setModal(null)} style={[st.btn2, { marginTop: 24 }]} />
+        </View></SafeAreaView></SafeAreaProvider>
+      </Modal>
+
+      <Modal visible={modal === 'reciter'} onRequestClose={() => setModal(null)}>
         <SafeAreaProvider><SafeAreaView style={st.modal}>
           <View style={{ padding: 16 }}>
-            <Text style={st.title}>القارئ: {reciterOf(cfg.reciter).name} ({reciterOf(cfg.reciter).bitrate})</Text>
+            <Text style={st.title}>القارئ: {reciterOf(cfg.reciter).name}</Text>
             {cfg.downloaded[cfg.reciter]
               ? <Btn t="✓ محمّل — حذف التحميل" style={st.btn2} on={() => { deleteDownload(cfg.reciter); const d = { ...cfg.downloaded }; delete d[cfg.reciter]; update({ downloaded: d }); }} />
               : dl == null ? <Btn t="تحميل المصحف كامل بصوت هذا القارئ" on={download} />
@@ -277,7 +290,7 @@ function App() {
           <FlatList data={RECITERS} keyExtractor={(r) => r.subfolder}
             renderItem={({ item: r }) => (
               <Pressable onPress={() => dl == null && update({ reciter: r.subfolder })} style={[st.row, r.subfolder === cfg.reciter && { backgroundColor: '#e3f1e7' }]}>
-                <Text style={st.rowTxt}>{r.name}</Text><Text style={st.rowTxt}>{r.bitrate}{cfg.downloaded[r.subfolder] ? ' ✓' : ''}</Text>
+                <Text style={st.rowTxt}>{r.name}</Text>{cfg.downloaded[r.subfolder] && <Text style={st.rowTxt}>✓ محمّل</Text>}
               </Pressable>)} />
         </SafeAreaView></SafeAreaProvider>
       </Modal>
@@ -298,6 +311,7 @@ const st = StyleSheet.create({
   num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: '#1b6e3c', borderTopWidth: 1, borderColor: '#7fb08f' },
   more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: 'rgba(27,110,60,0.85)', borderRadius: 20, padding: 4 },
   hp: { position: 'absolute', left: 14, padding: 6 },
+  rc: { position: 'absolute', right: 14, padding: 6 }, // reciter picker, bottom-right corner
   barBtn: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
   bar: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 10, backgroundColor: '#1b6e3c' },
   barTxt: { color: '#fff', fontSize: 16 },
@@ -306,15 +320,15 @@ const st = StyleSheet.create({
   btn2: { backgroundColor: '#5f9a72' },
   btnTxt: { color: '#fff', fontSize: 16 },
   modal: { flex: 1, backgroundColor: '#fffdf7' },
-  title: { fontFamily: F, fontSize: 20, color: '#0f4f2a', marginTop: 12, textAlign: 'right' },
+  title: { fontSize: 20, fontWeight: 'bold', color: '#0f4f2a', marginTop: 12, textAlign: 'right' },
   sub: { fontSize: 16, color: '#1b6e3c', marginTop: 12, textAlign: 'right', fontWeight: 'bold' },
   field: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
   step: { marginTop: 0, paddingHorizontal: 6, paddingVertical: 4 },
   input: { borderWidth: 1, borderColor: '#7fb08f', borderRadius: 6, width: 64, padding: 6, textAlign: 'center', backgroundColor: '#fff', fontSize: 16 },
-  pickTxt: { fontFamily: F, fontSize: 18, color: '#0f4f2a', borderWidth: 1, borderColor: '#7fb08f', borderRadius: 6, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: '#fff', minWidth: 150, textAlign: 'center' },
+  pickTxt: { fontSize: 17, color: '#0f4f2a', borderWidth: 1, borderColor: '#7fb08f', borderRadius: 6, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: '#fff', minWidth: 150, textAlign: 'center' },
   dim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center' },
   popup: { width: '80%', height: '70%', backgroundColor: '#fffdf7', borderRadius: 12, overflow: 'hidden' },
   prow: { height: 52, justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: 16, borderBottomWidth: 1, borderColor: '#d6e8dc' },
   row: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 14, borderBottomWidth: 1, borderColor: '#d6e8dc' },
-  rowTxt: { fontFamily: F, fontSize: 18, color: '#1d2b22' },
+  rowTxt: { fontSize: 17, color: '#1d2b22' }, // system font: clear for names and lists
 });
