@@ -1,5 +1,5 @@
 import { Component, useEffect, useRef, useState } from 'react';
-import { FlatList, Modal, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions, StyleSheet } from 'react-native';
+import { Animated, FlatList, Modal, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
@@ -144,6 +144,8 @@ function App() {
   const pl = useAudioPlaylist();
   const status = useAudioPlaylistStatus(pl);
   const cur = status.trackCount ? tracks.current[status.currentIndex]?.k : null;
+  const barH = useRef(new Animated.Value(cfg.audio ? 60 : 0)).current;
+  useEffect(() => { Animated.timing(barH, { toValue: cfg.audio ? 60 : 0, duration: 300, useNativeDriver: false }).start(); }, [cfg.audio]);
   const update = (c) => setCfg((o) => { const n = { ...o, ...c }; saveSettings(n); return n; });
   const mark = cur ?? cfg.last; // highlighted ayah: the one playing, else the last one tapped/played
 
@@ -216,21 +218,23 @@ function App() {
         onMomentumScrollEnd={(e) => { page.current = Math.round(e.nativeEvent.contentOffset.x / width); }}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         renderItem={({ item, index: i }) => <Page lines={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={mark} onAyah={onAyah} />} />
-      <View style={st.player}>
+      <Animated.View style={{ height: barH }}>{/* the bar sinks when audio is off; the headphones tab stays */}
+        <View style={{ flex: 1, overflow: 'hidden' }}><View style={[st.player, { height: 60 }]}>
         <Pressable style={st.rc} onPress={() => setModal('reciter')}>
           <Text style={st.rcTxt} numberOfLines={1}>{reciterOf(cfg.reciter).short}</Text><MaterialIcons name="arrow-drop-up" size={20} color="#fff" />
         </Pressable>
-        <View style={{ flex: 1, flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 }}>{cfg.audio && <>
+        <View style={{ flex: 1, flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 }}><>
           <Ico n="skip-next" size={20} style={st.pbtn} on={() => skip(-1)} />
           <Ico n={status.playing ? "pause" : "play-arrow"} size={20} style={st.pbtn} on={() => (status.playing ? pl.pause() : status.trackCount ? pl.play() : onAyah(ALL[cfg.last]?.page === page.current ? cfg.last : START[page.current]))} />
           <Ico n="skip-previous" size={20} style={st.pbtn} on={() => skip(1)} />
           <Ico n="repeat" size={20} style={st.pbtn} on={() => setModal("repeat")} />
           <Pressable style={[st.btn, st.pbtn, st.speed]} onPress={safe(() => setRate(SPEEDS[(SPEEDS.indexOf(cfg.rate) + 1) % SPEEDS.length]))}>
-            <Text style={[st.btnTxt, { fontSize: 14 }]}>{ar(cfg.rate).replace('.', '٫')}</Text>
+            <Text style={[st.btnTxt, { fontSize: 14 }]}>{ar(cfg.rate).replace('.', '٫')}×</Text>
           </Pressable>
-        </>}</View>
+        </></View>
+        </View></View>
         <Pressable style={st.hp} onPress={toggleAudio}><MaterialIcons name={cfg.audio ? 'headset' : 'headset-off'} size={22} color="#fff" /></Pressable>
-      </View>
+      </Animated.View>
 
       <Modal visible={modal === 'index'} onRequestClose={() => setModal(null)}>
         <SafeAreaProvider><SafeAreaView style={st.modal}>
@@ -327,7 +331,7 @@ const st = StyleSheet.create({
   barBtn: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
   bar: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 10, backgroundColor: '#1b6e3c' },
   barTxt: { color: '#fff', fontSize: 16 },
-  player: { flexDirection: 'row-reverse', alignItems: 'center', minHeight: 60, padding: 8, backgroundColor: '#1b6e3c' },
+  player: { flexDirection: 'row-reverse', alignItems: 'center', padding: 8, backgroundColor: '#1b6e3c' },
   btn: { backgroundColor: '#1b6e3c', borderRadius: 6, paddingVertical: 8, paddingHorizontal: 14, marginTop: 8, alignItems: 'center', borderWidth: 1, borderColor: '#e3f1e7' },
   btn2: { backgroundColor: '#5f9a72' },
   btnTxt: { color: '#fff', fontSize: 16 },
