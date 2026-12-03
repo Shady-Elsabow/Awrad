@@ -16,7 +16,7 @@ const surahEnd = (k) => { let e = k; while (ALL[e + 1]?.s === ALL[k].s) e++; ret
 const COUNT = Q.surahs.map((_, i) => ALL.filter((x) => x.s === i + 1).length);
 const START = Q.pages.map((_, i) => ALL.findIndex((x) => x.page === i)); // first ayah index of each page
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
-const DEFAULT = { rate: 1, audio: false, mode: 'comfort', reciter: 'Husary_64kbps', downloaded: {} };
+const DEFAULT = { goal: 2, streak: 0, read: {}, rate: 1, audio: false, mode: 'comfort', reciter: 'Husary_64kbps', downloaded: {} };
 const reciterOf = (f) => RECITERS.find((r) => r.subfolder === f) || RECITERS[0];
 // Errors are swallowed (logged only) so nothing ever closes the app.
 const safe = (fn) => (...a) => { try { const r = fn(...a); r?.catch?.((e) => console.warn(e)); return r; } catch (e) { console.warn(e); } };
@@ -100,6 +100,29 @@ function FlowText({ lines, cur, onAyah, onShare }) {
   );
 }
 
+// المداومة: local date key, d days ago
+const dayKey = (d = 0) => { const t = new Date(Date.now() - d * 864e5); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+const DAYS = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+// Last 7 days: percent of the daily page goal that was read (distinct pages opened that day).
+function WeekChart({ read, goal }) {
+  return (
+    <View style={{ flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'flex-end', height: 130, marginTop: 8 }}>
+      {[6, 5, 4, 3, 2, 1, 0].map((d) => {
+        const pct = Math.min(100, Math.round((100 * (read[dayKey(d)] || []).length) / Math.max(1, goal)));
+        return (
+          <View key={d} style={{ alignItems: 'center', flex: 1 }}>
+            <Text style={{ fontSize: 11, color: '#1d2b22' }}>{ar(pct)}٪</Text>
+            <View style={{ width: 22, height: 80, justifyContent: 'flex-end', backgroundColor: '#e3f1e7', borderRadius: 4, overflow: 'hidden' }}>
+              <View style={{ height: `${pct}%`, backgroundColor: pct >= 100 ? '#1b6e3c' : '#7fb08f' }} />
+            </View>
+            <Text style={{ fontSize: 13, color: d === 0 ? '#b3261e' : '#1d2b22', fontWeight: d === 0 ? 'bold' : 'normal' }}>{DAYS[new Date(Date.now() - d * 864e5).getDay()]}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 const APP_LINK = 'https://play.google.com/store/apps/details?id=com.awrad.quran';
 // Text of ayah k with tashkeel (from the mushaf lines), without its end-of-ayah number.
 const ayahText = (k) => Q.pages[ALL[k].page].flatMap((l) => (Array.isArray(l) ? l.filter((x) => x[0] === k).map((x) => x[1]) : [])).join(' ').replace(/\s*[٠-٩]+$/, '');
@@ -161,12 +184,22 @@ function App() {
   const barH = useRef(new Animated.Value(cfg.audio ? 60 : 0)).current;
   useEffect(() => { Animated.timing(barH, { toValue: cfg.audio ? 60 : 0, duration: 300, useNativeDriver: false }).start(); }, [cfg.audio]);
   const update = (c) => setCfg((o) => { const n = { ...o, ...c }; saveSettings(n); return n; });
+  // المداومة: opening the mushaf counts the day in the streak; every page opened counts toward the daily goal.
+  const visit = (p) => setCfg((o) => {
+    const today = dayKey(), pages = o.read?.[today] || [];
+    if (o.streakDay === today && pages.includes(p)) return o;
+    const read = {}; for (let d = 0; d < 8; d++) if (o.read?.[dayKey(d)]) read[dayKey(d)] = o.read[dayKey(d)];
+    read[today] = pages.includes(p) ? pages : [...pages, p];
+    const n = { ...o, read, streakDay: today, streak: o.streakDay === today ? o.streak : o.streakDay === dayKey(1) ? (o.streak || 0) + 1 : 1 };
+    saveSettings(n); return n;
+  });
+  useEffect(() => { visit(page.current); }, []);
   const mark = cur ?? cfg.last; // highlighted ayah: the one playing, else the last one tapped/played
 
   useEffect(safe(() => {
     if (cur == null) return;
     const p = ALL[cur].page;
-    if (p !== page.current) { page.current = p; list.current?.scrollToIndex({ index: p, animated: true }); }
+    if (p !== page.current) { page.current = p; visit(p); list.current?.scrollToIndex({ index: p, animated: true }); }
     update({ last: cur });
     const { s, a } = ALL[cur];
     pl.updateLockScreenMetadata({ title: `${Q.surahs[s - 1][0]} - آية ${ar(a)}`, artist: reciterOf(cfg.reciter).name });
@@ -179,7 +212,7 @@ function App() {
   }), [status.didJustFinish]);
 
   if (!loaded) return null;
-  const go = safe((p) => { setModal(null); page.current = p - 1; list.current.scrollToIndex({ index: p - 1, animated: false }); });
+  const go = safe((p) => { setModal(null); page.current = p - 1; visit(p - 1); list.current.scrollToIndex({ index: p - 1, animated: false }); });
   const play = (from, to, ayahRep, rangeRep) => {
     tracks.current = buildTracks(cfg.reciter, from, to, ayahRep, rangeRep);
     const { s } = ALL[from];
@@ -229,7 +262,7 @@ function App() {
       </View>
       <FlatList ref={list} data={Q.pages} horizontal pagingEnabled inverted key={width + cfg.mode} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
         keyExtractor={(_, i) => String(i)} initialNumToRender={2} windowSize={3} extraData={[mark, cfg.bookmark]} initialScrollIndex={page.current}
-        onMomentumScrollEnd={(e) => { page.current = Math.round(e.nativeEvent.contentOffset.x / width); }}
+        onMomentumScrollEnd={(e) => { page.current = Math.round(e.nativeEvent.contentOffset.x / width); visit(page.current); }}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         renderItem={({ item, index: i }) => <Page lines={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={mark} onAyah={onAyah}
           onShare={(k) => setShare({ from: k, to: k })}
@@ -320,6 +353,14 @@ function App() {
             <Btn t="الصفحة كاملة" on={() => update({ mode: 'normal' })} style={[{ flex: 1 }, cfg.mode !== 'normal' && st.btn2]} />
             <Btn t="خط كبير" on={() => update({ mode: 'comfort' })} style={[{ flex: 1 }, cfg.mode !== 'comfort' && st.btn2]} />
           </View>
+          <Text style={st.sub}>المداومة</Text>
+          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6 }}>
+            <MaterialIcons name="local-fire-department" size={26} color="#b3261e" />
+            <Text style={st.rowTxt}>{ar(cfg.streak || 0)} يوم متواصل</Text>
+          </View>
+          <Num label="الهدف اليومي (صفحات)" v={cfg.goal} max={604} set={(v) => update({ goal: Math.max(1, v) })} />
+          <Text style={[st.rowTxt, { textAlign: 'right', marginTop: 10 }]}>التزامك بالهدف آخر ٧ أيام</Text>
+          <WeekChart read={cfg.read || {}} goal={cfg.goal} />
           <Btn t="إغلاق" on={() => setModal(null)} style={[st.btn2, { marginTop: 24 }]} />
         </View></SafeAreaView></SafeAreaProvider>
       </Modal>
