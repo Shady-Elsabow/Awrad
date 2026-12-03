@@ -4,6 +4,7 @@ import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Font from 'expo-font';
 import Q from './quran.json';
 import QCF from './qcf-fonts';
@@ -417,7 +418,7 @@ function App() {
           </View>
           <Text style={st.sub}>المداومة</Text>
           <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6 }}>
-            <MaterialIcons name="local-fire-department" size={26} color="#b3261e" />
+            <MaterialCommunityIcons name="palm-tree" size={28} color="#1b6e3c" />
             <Text style={st.rowTxt}>{ar(cfg.streak || 0)} يوم متواصل</Text>
           </View>
           <Num label="الهدف اليومي (صفحات)" v={cfg.goal} max={604} set={(v) => update({ goal: Math.max(1, v) })} />
