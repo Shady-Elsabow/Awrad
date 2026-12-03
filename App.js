@@ -1,5 +1,5 @@
 import { Component, useEffect, useRef, useState } from 'react';
-import { Animated, FlatList, Modal, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions, StyleSheet } from 'react-native';
+import { Animated, FlatList, Modal, Pressable, ScrollView, Share, Text, TextInput, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
@@ -31,7 +31,7 @@ class Recover extends Component { // re-mounts the UI after a render error inste
 const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
 
 // Normal mode: the 15 lines of the Madina mushaf, each line stretched to the full width.
-function MushafLines({ n, cur, onAyah }) {
+function MushafLines({ n, cur, onAyah, onShare }) {
   const lines = Q.v1[n - 1], name = 'p' + n; // glyph codes drawn with this page's own font
   const [box, setBox] = useState(null);
   const [ready, setReady] = useState(Font.isLoaded(name));
@@ -45,7 +45,7 @@ function MushafLines({ n, cur, onAyah }) {
         if (typeof l === 'string') return <Text key={i} style={[st.surah, { fontSize: fs * 0.8, lineHeight: fs * 1.5 }]}>{Q.surahs[+l.slice(1) - 1][0]}</Text>;
         return (
           <Text key={i} numberOfLines={1} style={{ fontFamily: name, fontSize: fs, lineHeight: fs * 1.6, textAlign: 'center', color: '#222', marginVertical: first ? fs * 0.3 : 0 }}>
-            {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} style={k === cur && st.hl}>{(j ? ' ' : '') + t}</Text>)}
+            {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{(j ? ' ' : '') + t}</Text>)}
           </Text>
         );
       })}
@@ -54,7 +54,7 @@ function MushafLines({ n, cur, onAyah }) {
 }
 
 // Comfort mode: large text flowing ayah after ayah, with scrolling.
-function FlowText({ lines, cur, onAyah }) {
+function FlowText({ lines, cur, onAyah, onShare }) {
   const sv = useRef(), lay = useRef({}), view = useRef({ y: 0, h: 0, c: 0 });
   const [more, setMore] = useState(false); // more text below: show the scroll-down hint
   const [measured, setMeasured] = useState(0);
@@ -86,7 +86,7 @@ function FlowText({ lines, cur, onAyah }) {
             {g.s && <Text style={[st.surah, { fontSize: 22 }]}>{Q.surahs[g.s - 1][0]}</Text>}
             {g.s && g.s !== 1 && g.s !== 9 && <Text style={[st.qline, st.flow, { textAlign: 'center' }]}>{BASMALA}</Text>}
             <Text style={[st.qline, st.flow]} onLayout={(e) => { lay.current[i] = { ...lay.current[i], ty: e.nativeEvent.layout.y, th: e.nativeEvent.layout.height }; setMeasured((n) => n + 1); }}>
-              {g.items.map(({ k, t }) => <Text key={k} onPress={() => onAyah(k)} style={k === cur && st.hl}>{t.replace(/ (\S+)$/, '\u00A0$1') + ' '}</Text>)}
+              {g.items.map(({ k, t }) => <Text key={k} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{t.replace(/ (\S+)$/, '\u00A0$1') + ' '}</Text>)}
             </Text>
           </View>
         ))}
@@ -100,7 +100,16 @@ function FlowText({ lines, cur, onAyah }) {
   );
 }
 
-function Page({ lines, n, width, height, fit, cur, onAyah, marked, onMark }) {
+const APP_LINK = 'https://play.google.com/store/apps/details?id=com.awrad.quran';
+// Text of ayah k with tashkeel (from the mushaf lines), without its end-of-ayah number.
+const ayahText = (k) => Q.pages[ALL[k].page].flatMap((l) => (Array.isArray(l) ? l.filter((x) => x[0] === k).map((x) => x[1]) : [])).join(' ').replace(/\s*[٠-٩]+$/, '');
+const shareMessage = (from, to) => {
+  const parts = []; for (let k = from; k <= to; k++) parts.push(`${ayahText(k)} (${ar(ALL[k].a)})`);
+  const { s, a } = ALL[from], ref = from === to ? ar(a) : `${ar(a)}-${ar(ALL[to].a)}`;
+  return `﴿${parts.join(' ')}﴾\n[${Q.surahs[s - 1][0]}: ${ref}]\n\nحمّل تطبيق القرآن الكريم يوميًا:\n${APP_LINK}`;
+};
+
+function Page({ lines, n, width, height, fit, cur, onAyah, onShare, marked, onMark }) {
   const a = ALL[START[n - 1]];
   return (
     <View style={[st.page, fit && st.pageFit, { width, height }]}>
@@ -112,7 +121,7 @@ function Page({ lines, n, width, height, fit, cur, onAyah, marked, onMark }) {
       <Pressable onPress={onMark} hitSlop={12} style={st.ribbon}>
         <MaterialIcons name={marked ? 'bookmark' : 'bookmark-border'} size={marked ? 40 : 26} color={marked ? '#b3261e' : '#7fb08f'} />
       </Pressable>
-      {fit ? <MushafLines n={n} cur={cur} onAyah={onAyah} /> : <FlowText lines={lines} cur={cur} onAyah={onAyah} />}
+      {fit ? <MushafLines n={n} cur={cur} onAyah={onAyah} onShare={onShare} /> : <FlowText lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} />}
       <Text style={[st.num, fit && st.noLine]}>{ar(n)}</Text>
     </View>
   );
@@ -139,6 +148,7 @@ function App() {
   const [rep, setRep] = useState({ fs: 1, fa: 1, ts: 1, ta: 7, ayah: 1, range: 1 });
   const [dl, setDl] = useState(null); // download progress 0..1
   const [listH, setListH] = useState(0);
+  const [share, setShare] = useState(null); // { from, to }: ayah range being shared (long press on an ayah)
   const [pick, setPick] = useState(null); // 'fs' | 'ts': which surah the picker sets
   const cancel = useRef(false);
   const tracks = useRef([]);
@@ -222,6 +232,7 @@ function App() {
         onMomentumScrollEnd={(e) => { page.current = Math.round(e.nativeEvent.contentOffset.x / width); }}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         renderItem={({ item, index: i }) => <Page lines={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={mark} onAyah={onAyah}
+          onShare={(k) => setShare({ from: k, to: k })}
           marked={cfg.bookmark === i} onMark={() => update({ bookmark: cfg.bookmark === i ? null : i })} />} />
       <Animated.View style={{ height: barH }}>{/* the bar sinks when audio is off; the headphones tab stays */}
         <View style={{ flex: 1, overflow: 'hidden' }}><View style={[st.player, { height: 60 }]}>
@@ -285,6 +296,20 @@ function App() {
             </View>
           </Pressable>
         </Modal></SafeAreaView></SafeAreaProvider>
+      </Modal>
+
+      <Modal visible={!!share} transparent animationType="fade" onRequestClose={() => setShare(null)}>
+        <Pressable style={st.dim} onPress={() => setShare(null)}>
+          {share && <Pressable style={[st.popup, { height: undefined, padding: 14 }]} onPress={() => {}}>
+            <Text style={[st.title, { marginTop: 0 }]}>نشر من {Q.surahs[ALL[share.from].s - 1][0]}</Text>
+            <Text style={[st.rowTxt, { textAlign: 'right', marginTop: 6 }]}>من الآية {ar(ALL[share.from].a)}</Text>
+            <Num label="إلى الآية" v={ALL[share.to].a} max={COUNT[ALL[share.from].s - 1]}
+              set={(v) => setShare({ from: share.from, to: share.from + Math.max(ALL[share.from].a, v) - ALL[share.from].a })} />
+            <Text style={[st.qline, { fontSize: 18, lineHeight: 36, textAlign: 'right', marginTop: 8 }]} numberOfLines={4}>{ayahText(share.from)}{share.to > share.from ? ' …' : ''}</Text>
+            <Btn t="نشر" on={() => Share.share({ message: shareMessage(share.from, share.to) }).then(() => setShare(null))} />
+            <Btn t="إلغاء" on={() => setShare(null)} style={st.btn2} />
+          </Pressable>}
+        </Pressable>
       </Modal>
 
       <Modal visible={modal === 'settings'} onRequestClose={() => setModal(null)}>
