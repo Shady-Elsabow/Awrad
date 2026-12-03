@@ -15,7 +15,8 @@ const F = 'AmiriQuran_400Regular';
 const surahEnd = (k) => { let e = k; while (ALL[e + 1]?.s === ALL[k].s) e++; return e; };
 const COUNT = Q.surahs.map((_, i) => ALL.filter((x) => x.s === i + 1).length);
 const START = Q.pages.map((_, i) => ALL.findIndex((x) => x.page === i)); // first ayah index of each page
-const DEFAULT = { audio: false, mode: 'comfort', reciter: 'Husary_64kbps', downloaded: {} };
+const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
+const DEFAULT = { rate: 1, audio: false, mode: 'comfort', reciter: 'Husary_64kbps', downloaded: {} };
 const reciterOf = (f) => RECITERS.find((r) => r.subfolder === f) || RECITERS[0];
 // Errors are swallowed (logged only) so nothing ever closes the app.
 const safe = (fn) => (...a) => { try { const r = fn(...a); r?.catch?.((e) => console.warn(e)); return r; } catch (e) { console.warn(e); } };
@@ -166,7 +167,7 @@ function App() {
   const play = (from, to, ayahRep, rangeRep) => {
     tracks.current = buildTracks(cfg.reciter, from, to, ayahRep, rangeRep);
     const { s } = ALL[from];
-    startPlaylist(pl, tracks.current, Q.surahs[s - 1][0]).catch((e) => console.warn(e));
+    startPlaylist(pl, tracks.current, Q.surahs[s - 1][0]).then(() => { pl.playbackRate = cfg.rate; }).catch((e) => console.warn(e));
   };
   const playFrom = safe((k) => { // from ayah k to the end of its surah; the effect above moves to the next surah
     const { s, a } = ALL[k];
@@ -181,6 +182,7 @@ function App() {
     if (from < 0 || to < from) return alert('نطاق الآيات غير صحيح');
     setModal(null); cont.current = null; play(from, to, Math.max(1, rep.ayah), Math.max(1, rep.range));
   });
+  const setRate = (r) => { pl.playbackRate = r; update({ rate: r }); }; // playback speed, kept for the next playlists too
   const toggleAudio = safe(() => {
     if (cfg.audio) { pl.pause(); pl.clear(); tracks.current = []; cont.current = null; } // never deactivate lock screen: see player.js
     update({ audio: !cfg.audio });
@@ -218,11 +220,14 @@ function App() {
         <Pressable style={st.rc} onPress={() => setModal('reciter')}>
           <Text style={st.rcTxt} numberOfLines={2}>{reciterOf(cfg.reciter).name}</Text><MaterialIcons name="arrow-drop-up" size={20} color="#fff" />
         </Pressable>
-        <View style={{ flex: 1, flexDirection: 'row-reverse', justifyContent: 'center', gap: 8 }}>{cfg.audio && <>
+        <View style={{ flex: 1, flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 }}>{cfg.audio && <>
           <Ico n="skip-next" style={st.pbtn} on={() => skip(-1)} />
           <Ico n={status.playing ? "pause" : "play-arrow"} style={st.pbtn} on={() => (status.playing ? pl.pause() : status.trackCount ? pl.play() : onAyah(ALL[cfg.last]?.page === page.current ? cfg.last : START[page.current]))} />
           <Ico n="skip-previous" style={st.pbtn} on={() => skip(1)} />
           <Ico n="repeat" style={st.pbtn} on={() => setModal("repeat")} />
+          <Pressable style={[st.btn, st.pbtn, st.speed]} onPress={safe(() => setRate(SPEEDS[(SPEEDS.indexOf(cfg.rate) + 1) % SPEEDS.length]))}>
+            <Text style={st.btnTxt}>{ar(cfg.rate).replace('.', '٫')}×</Text>
+          </Pressable>
         </>}</View>
         <Pressable style={{ padding: 4 }} onPress={toggleAudio}><MaterialIcons name={cfg.audio ? 'headset' : 'headset-off'} size={28} color="#fff" /></Pressable>
       </View>
@@ -315,8 +320,9 @@ const st = StyleSheet.create({
   num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: '#1b6e3c', borderTopWidth: 1, borderColor: '#7fb08f' },
   more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: 'rgba(27,110,60,0.85)', borderRadius: 20, padding: 4 },
   hp: { position: 'absolute', left: 14, padding: 6 },
-  rc: { flexDirection: 'row-reverse', alignItems: 'center', width: 96 }, // reciter name, bottom-right corner: opens the picker
-  pbtn: { paddingHorizontal: 9, marginTop: 0 },
+  rc: { flexDirection: 'row-reverse', alignItems: 'center', width: 84 }, // reciter name, bottom-right corner: opens the picker
+  pbtn: { paddingHorizontal: 7, marginTop: 0 },
+  speed: { minWidth: 46, paddingVertical: 6 },
   rcTxt: { color: '#fff', fontSize: 13, textAlign: 'right', flexShrink: 1 },
   barBtn: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
   bar: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 10, backgroundColor: '#1b6e3c' },
