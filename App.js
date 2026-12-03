@@ -8,7 +8,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Font from 'expo-font';
 import Q from './quran.json';
 import QCF from './qcf-fonts';
-import { setReminders } from './reminders';
+import { setReminders, DEFAULT_TIMES } from './reminders';
 import RECITERS from './reciters.json'; // from everyayah.com/data/recitations.js
 import { ALL, indexOf, buildTracks, startPlaylist, downloadAll, deleteDownload, loadSettings, saveSettings } from './player';
 
@@ -18,7 +18,7 @@ const surahEnd = (k) => { let e = k; while (ALL[e + 1]?.s === ALL[k].s) e++; ret
 const COUNT = Q.surahs.map((_, i) => ALL.filter((x) => x.s === i + 1).length);
 const START = Q.pages.map((_, i) => ALL.findIndex((x) => x.page === i)); // first ayah index of each page
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
-const DEFAULT = { tafsir: 16, reminders: true, goal: 2, streak: 0, read: {}, rate: 1, audio: false, mode: 'comfort', reciter: 'Husary_64kbps', downloaded: {} };
+const DEFAULT = { times: DEFAULT_TIMES, tafsir: 16, reminders: true, goal: 2, streak: 0, read: {}, rate: 1, audio: false, mode: 'comfort', reciter: 'Husary_64kbps', downloaded: {} };
 const reciterOf = (f) => RECITERS.find((r) => r.subfolder === f) || RECITERS[0];
 // Errors are swallowed (logged only) so nothing ever closes the app.
 const safe = (fn) => (...a) => { try { const r = fn(...a); r?.catch?.((e) => console.warn(e)); return r; } catch (e) { console.warn(e); } };
@@ -110,12 +110,12 @@ function WeekChart({ read, goal }) {
   return (
     <View style={{ flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'flex-end', height: 130, marginTop: 8 }}>
       {[6, 5, 4, 3, 2, 1, 0].map((d) => {
-        const pct = Math.min(100, Math.round((100 * (read[dayKey(d)] || []).length) / Math.max(1, goal)));
+        const pct = Math.round((100 * (read[dayKey(d)] || []).length) / Math.max(1, goal)); // may exceed 100%
         return (
           <View key={d} style={{ alignItems: 'center', flex: 1 }}>
             <Text style={{ fontSize: 11, color: '#1d2b22' }}>{ar(pct)}٪</Text>
             <View style={{ width: 22, height: 80, justifyContent: 'flex-end', backgroundColor: '#e3f1e7', borderRadius: 4, overflow: 'hidden' }}>
-              <View style={{ height: `${pct}%`, backgroundColor: pct >= 100 ? '#1b6e3c' : '#7fb08f' }} />
+              <View style={{ height: `${Math.min(100, pct)}%`, backgroundColor: pct >= 100 ? '#1b6e3c' : '#7fb08f' }} />
             </View>
             <Text style={{ fontSize: 13, color: d === 0 ? '#b3261e' : '#1d2b22', fontWeight: d === 0 ? 'bold' : 'normal' }}>{DAYS[new Date(Date.now() - d * 864e5).getDay()]}</Text>
           </View>
@@ -198,12 +198,12 @@ function Page({ lines, n, width, height, fit, cur, onAyah, onShare, marked, onMa
 
 const Btn = ({ t, on, style }) => <Pressable onPress={safe(on)} style={[st.btn, style]}><Text style={st.btnTxt}>{t}</Text></Pressable>;
 const Ico = ({ n, on, style, size = 24 }) => <Pressable onPress={safe(on)} style={[st.btn, style]}><MaterialIcons name={n} size={size} color="#fff" /></Pressable>;
-const Num = ({ label, v, set, max = 999 }) => (
+const Num = ({ label, v, set, max = 999, min = 1, step = 1 }) => (
   <View style={st.field}><Text style={st.rowTxt}>{label}</Text>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Ico n="keyboard-arrow-down" style={st.step} on={() => set(Math.max(1, v - 1))} />
+      <Ico n="keyboard-arrow-down" style={st.step} on={() => set(Math.max(min, v - step))} />
       <TextInput style={st.input} keyboardType="numeric" value={ar(v)} onChangeText={(x) => set(Math.min(max, parseInt(x.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))) || 0))} />
-      <Ico n="keyboard-arrow-up" style={st.step} on={() => set(Math.min(max, v + 1))} />
+      <Ico n="keyboard-arrow-up" style={st.step} on={() => set(Math.min(max, v + step))} />
     </View></View>
 );
 
@@ -240,7 +240,8 @@ function App() {
     saveSettings(n); return n;
   });
   useEffect(() => { visit(page.current); }, []);
-  useEffect(() => { setReminders(cfg.reminders).catch((e) => console.warn(e)); }, [cfg.reminders]); // asks for permission on first launch
+  // Rebuilt on every app open: opening the mushaf counts as today's reading, so today's remaining reminders are dropped.
+  useEffect(() => { const t = setTimeout(() => setReminders(cfg.reminders, cfg.times).catch((e) => console.warn(e)), 800); return () => clearTimeout(t); }, [cfg.reminders, cfg.times]);
   const mark = cur ?? cfg.last; // highlighted ayah: the one playing, else the last one tapped/played
 
   useEffect(safe(() => {
@@ -411,11 +412,21 @@ function App() {
           </View>
           <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>الميسر يعمل بدون إنترنت، وباقي التفاسير تحتاج إنترنت</Text>
           <Text style={st.sub}>تذكير القراءة</Text>
-          <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 14 }]}>٣ إشعارات يوميًا: ١٢:٣٠ ظهرًا، ٨:٠٠ مساءً، ٢:٠٠ ليلًا</Text>
+          <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>لو فتحت المصحف، باقي تنبيهات اليوم لا تُرسل</Text>
           <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
             <Btn t="مفعّل" on={() => update({ reminders: true })} style={[{ flex: 1 }, !cfg.reminders && st.btn2]} />
             <Btn t="متوقف" on={() => update({ reminders: false })} style={[{ flex: 1 }, cfg.reminders && st.btn2]} />
           </View>
+          {cfg.reminders && <>
+            <Num label="عدد التنبيهات في اليوم" v={cfg.times.length} max={5}
+              set={(n) => update({ times: n < cfg.times.length ? cfg.times.slice(0, n) : [...cfg.times, ...Array(n - cfg.times.length).fill([18, 0])] })} />
+            {cfg.times.map(([h, m], i) => (
+              <View key={i} style={{ marginTop: 4 }}>
+                <Num label={`التنبيه ${ar(i + 1)}: الساعة (٠-٢٣)`} v={h} min={0} max={23} set={(v) => update({ times: cfg.times.map((t, j) => (j === i ? [v, m] : t)) })} />
+                <Num label="الدقيقة" v={m} min={0} max={55} step={5} set={(v) => update({ times: cfg.times.map((t, j) => (j === i ? [h, v] : t)) })} />
+              </View>
+            ))}
+          </>}
           <Text style={st.sub}>المداومة</Text>
           <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6 }}>
             <MaterialCommunityIcons name="palm-tree" size={28} color="#1b6e3c" />
