@@ -115,7 +115,7 @@ function Page({ lines, n, width, height, fit, cur, onAyah }) {
 }
 
 const Btn = ({ t, on, style }) => <Pressable onPress={safe(on)} style={[st.btn, style]}><Text style={st.btnTxt}>{t}</Text></Pressable>;
-const Ico = ({ n, on, style }) => <Pressable onPress={safe(on)} style={[st.btn, style]}><MaterialIcons name={n} size={24} color="#fff" /></Pressable>;
+const Ico = ({ n, on, style, size = 24 }) => <Pressable onPress={safe(on)} style={[st.btn, style]}><MaterialIcons name={n} size={size} color="#fff" /></Pressable>;
 const Num = ({ label, v, set, max = 999 }) => (
   <View style={st.field}><Text style={st.rowTxt}>{label}</Text>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -218,18 +218,18 @@ function App() {
         renderItem={({ item, index: i }) => <Page lines={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={mark} onAyah={onAyah} />} />
       <View style={st.player}>
         <Pressable style={st.rc} onPress={() => setModal('reciter')}>
-          <Text style={st.rcTxt} numberOfLines={2}>{reciterOf(cfg.reciter).name}</Text><MaterialIcons name="arrow-drop-up" size={20} color="#fff" />
+          <Text style={st.rcTxt} numberOfLines={1}>{reciterOf(cfg.reciter).short}</Text><MaterialIcons name="arrow-drop-up" size={20} color="#fff" />
         </Pressable>
         <View style={{ flex: 1, flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 }}>{cfg.audio && <>
-          <Ico n="skip-next" style={st.pbtn} on={() => skip(-1)} />
-          <Ico n={status.playing ? "pause" : "play-arrow"} style={st.pbtn} on={() => (status.playing ? pl.pause() : status.trackCount ? pl.play() : onAyah(ALL[cfg.last]?.page === page.current ? cfg.last : START[page.current]))} />
-          <Ico n="skip-previous" style={st.pbtn} on={() => skip(1)} />
-          <Ico n="repeat" style={st.pbtn} on={() => setModal("repeat")} />
+          <Ico n="skip-next" size={20} style={st.pbtn} on={() => skip(-1)} />
+          <Ico n={status.playing ? "pause" : "play-arrow"} size={20} style={st.pbtn} on={() => (status.playing ? pl.pause() : status.trackCount ? pl.play() : onAyah(ALL[cfg.last]?.page === page.current ? cfg.last : START[page.current]))} />
+          <Ico n="skip-previous" size={20} style={st.pbtn} on={() => skip(1)} />
+          <Ico n="repeat" size={20} style={st.pbtn} on={() => setModal("repeat")} />
           <Pressable style={[st.btn, st.pbtn, st.speed]} onPress={safe(() => setRate(SPEEDS[(SPEEDS.indexOf(cfg.rate) + 1) % SPEEDS.length]))}>
-            <Text style={st.btnTxt}>{ar(cfg.rate).replace('.', '٫')}×</Text>
+            <Text style={[st.btnTxt, { fontSize: 14 }]}>{ar(cfg.rate).replace('.', '٫')}</Text>
           </Pressable>
         </>}</View>
-        <Pressable style={{ padding: 4 }} onPress={toggleAudio}><MaterialIcons name={cfg.audio ? 'headset' : 'headset-off'} size={28} color="#fff" /></Pressable>
+        <Pressable style={st.hp} onPress={toggleAudio}><MaterialIcons name={cfg.audio ? 'headset' : 'headset-off'} size={22} color="#fff" /></Pressable>
       </View>
 
       <Modal visible={modal === 'index'} onRequestClose={() => setModal(null)}>
@@ -319,10 +319,10 @@ const st = StyleSheet.create({
   hl: { backgroundColor: '#cfe3ef' },
   num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: '#1b6e3c', borderTopWidth: 1, borderColor: '#7fb08f' },
   more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: 'rgba(27,110,60,0.85)', borderRadius: 20, padding: 4 },
-  hp: { position: 'absolute', left: 14, padding: 6 },
-  rc: { flexDirection: 'row-reverse', alignItems: 'center', width: 84 }, // reciter name, bottom-right corner: opens the picker
-  pbtn: { paddingHorizontal: 7, marginTop: 0 },
-  speed: { minWidth: 46, paddingVertical: 6 },
+  hp: { position: 'absolute', left: 8, top: -32, width: 44, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1b6e3c', borderTopLeftRadius: 12, borderTopRightRadius: 12 }, // tab sticking up from the bar
+  rc: { flexDirection: 'row-reverse', alignItems: 'center', width: 90 }, // reciter name, bottom-right corner: opens the picker
+  pbtn: { paddingHorizontal: 9, paddingVertical: 5, marginTop: 0 },
+  speed: { minWidth: 40, paddingVertical: 6 },
   rcTxt: { color: '#fff', fontSize: 13, textAlign: 'right', flexShrink: 1 },
   barBtn: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
   bar: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 10, backgroundColor: '#1b6e3c' },
