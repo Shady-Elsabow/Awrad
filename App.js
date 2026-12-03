@@ -233,14 +233,22 @@ function App() {
   useEffect(() => { Animated.timing(barH, { toValue: cfg.audio ? 60 : 0, duration: 300, useNativeDriver: false }).start(); }, [cfg.audio]);
   const update = (c) => setCfg((o) => { const n = { ...o, ...c }; saveSettings(n); return n; });
   // المداومة: opening the mushaf counts the day in the streak; every page opened counts toward the daily goal.
-  const visit = (p) => setCfg((o) => {
-    const today = dayKey(), pages = o.read?.[today] || [];
-    if (o.streakDay === today && pages.includes(p)) return o;
-    const read = {}; for (let d = 0; d < 8; d++) if (o.read?.[dayKey(d)]) read[dayKey(d)] = o.read[dayKey(d)];
-    read[today] = pages.includes(p) ? pages : [...pages, p];
-    const n = { ...o, read, streakDay: today, streak: o.streakDay === today ? o.streak : o.streakDay === dayKey(1) ? (o.streak || 0) + 1 : 1 };
+  // المداومة: opening the mushaf counts the day in the streak; a page counts toward the daily goal only when the
+  // user taps the green "تم" tab on it (tapping again un-marks it).
+  const [pg, setPg] = useState(0); // current page index, for the "تم" tab
+  const visit = (p) => { setPg(p); setCfg((o) => {
+    const today = dayKey();
+    if (o.streakDay === today) return o;
+    const n = { ...o, streakDay: today, streak: o.streakDay === dayKey(1) ? (o.streak || 0) + 1 : 1 };
     saveSettings(n); return n;
+  }); };
+  const toggleRead = (p) => setCfg((o) => {
+    const today = dayKey(), pages = o.read?.[today] || [];
+    const read = {}; for (let d = 1; d < 8; d++) if (o.read?.[dayKey(d)]) read[dayKey(d)] = o.read[dayKey(d)];
+    read[today] = pages.includes(p) ? pages.filter((x) => x !== p) : [...pages, p];
+    const n = { ...o, read }; saveSettings(n); return n;
   });
+  const readToday = (cfg.read?.[dayKey()] || []).includes(pg);
   useEffect(() => { visit(page.current); }, []);
   // Rebuilt on every app open: opening the mushaf counts as today's reading, so today's remaining reminders are dropped.
   useEffect(() => { const t = setTimeout(() => setReminders(cfg.reminders, cfg.times).catch((e) => console.warn(e)), 800); return () => clearTimeout(t); }, [cfg.reminders, cfg.times]);
@@ -311,6 +319,12 @@ function App() {
           <Text style={st.barTxt}>{cfg.mode === 'normal' ? 'خط كبير' : 'الصفحة كاملة'}</Text>
         </Pressable>
         <Pressable style={st.barBtn} onPress={() => setModal('settings')}><MaterialIcons name="settings" size={22} color="#fff" /><Text style={st.barTxt}>الإعدادات</Text></Pressable>
+      </View>
+      <View style={{ zIndex: 3 }}>
+        <Pressable style={[st.done, readToday && { backgroundColor: '#1b6e3c' }]} onPress={() => toggleRead(pg)}>
+          <MaterialIcons name={readToday ? 'check-circle' : 'radio-button-unchecked'} size={18} color={readToday ? '#fff' : '#1b6e3c'} />
+          <Text style={{ color: readToday ? '#fff' : '#1b6e3c', fontSize: 13, fontWeight: 'bold' }}>تم</Text>
+        </Pressable>
       </View>
       <FlatList ref={list} data={Q.pages} horizontal pagingEnabled inverted key={width + cfg.mode} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
         keyExtractor={(_, i) => String(i)} initialNumToRender={2} windowSize={3} extraData={[mark, cfg.bookmark]} initialScrollIndex={page.current}
@@ -478,6 +492,7 @@ const st = StyleSheet.create({
   num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: '#1b6e3c', borderTopWidth: 1, borderColor: '#7fb08f' },
   more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: 'rgba(27,110,60,0.85)', borderRadius: 20, padding: 4 },
   ribbon: { position: 'absolute', top: 0, alignSelf: 'center', zIndex: 2 },
+  done: { position: 'absolute', left: 8, top: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 30, backgroundColor: '#e3f1e7', borderWidth: 1.5, borderTopWidth: 0, borderColor: '#1b6e3c', borderBottomLeftRadius: 12, borderBottomRightRadius: 12 }, // tab hanging down from the top bar
   hp: { position: 'absolute', left: 8, top: -32, width: 44, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1b6e3c', borderTopLeftRadius: 12, borderTopRightRadius: 12 }, // tab sticking up from the bar
   rc: { flexDirection: 'row-reverse', alignItems: 'center', width: 90 }, // reciter name, bottom-right corner: opens the picker
   pbtn: { paddingHorizontal: 9, paddingVertical: 5, marginTop: 0 },
