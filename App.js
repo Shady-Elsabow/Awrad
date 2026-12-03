@@ -10,7 +10,9 @@ import Q from './quran.json';
 import QCF from './qcf-fonts';
 import { setReminders, DEFAULT_TIMES } from './reminders';
 import RECITERS from './reciters.json'; // from everyayah.com/data/recitations.js
-import { ALL, indexOf, buildTracks, startPlaylist, downloadAll, deleteDownload, loadSettings, saveSettings } from './player';
+import { ALL, indexOf, buildTracks, startPlaylist, downloadAll, deleteDownload } from './player';
+import { loadSettings, saveSettings } from './settings';
+import { refreshWidget } from './widget';
 
 const ar = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const F = 'AmiriQuran_400Regular';
@@ -242,6 +244,7 @@ function App() {
   useEffect(() => { visit(page.current); }, []);
   // Rebuilt on every app open: opening the mushaf counts as today's reading, so today's remaining reminders are dropped.
   useEffect(() => { const t = setTimeout(() => setReminders(cfg.reminders, cfg.times).catch((e) => console.warn(e)), 800); return () => clearTimeout(t); }, [cfg.reminders, cfg.times]);
+  useEffect(() => { const t = setTimeout(refreshWidget, 500); return () => clearTimeout(t); }, [cfg.read, cfg.goal, cfg.streak]); // keep the home-screen widget in sync
   const mark = cur ?? cfg.last; // highlighted ayah: the one playing, else the last one tapped/played
 
   useEffect(safe(() => {

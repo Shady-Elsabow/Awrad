@@ -62,11 +62,3 @@ export async function downloadAll(folder, onProgress, cancelled) {
 }
 
 export function deleteDownload(folder) { try { dir(folder).delete(); } catch {} }
-
-const SF = () => new File(Paths.document, 'settings.json');
-export function loadSettings() {
-  try { return JSON.parse(SF().textSync()); } catch { return {}; }
-}
-export function saveSettings(s) {
-  try { const f = SF(); if (!f.exists) f.create(); f.write(JSON.stringify(s)); } catch {}
-}
