@@ -209,6 +209,31 @@ const Num = ({ label, v, set, max = 999, min = 1, step = 1 }) => (
     </View></View>
 );
 
+// First-launch tutorial (also reachable from the settings): [icon set, icon, title, text]
+const TUTORIAL = [
+  ['M', 'menu-book', 'مرحبًا بك في القرآن الكريم يوميًا', 'مصحف المدينة كاملًا ويعمل بدون إنترنت. اسحب لتقليب الصفحات، ومن «الفهرس» تنتقل إلى أي سورة. زر العين في الأعلى يبدّل بين «الصفحة كاملة» و«خط كبير».'],
+  ['M', 'check-circle', 'زر «تم» والهدف اليومي', 'بعد أن تقرأ الصفحة اضغط زر «تم» الأخضر أعلى يسار الصفحة: تُحسب الصفحة من هدفك اليومي وتنتقل تلقائيًا إلى الصفحة التالية. حدّد هدفك (عدد الصفحات في اليوم) من «الإعدادات».'],
+  ['C', 'palm-tree', 'المداومة', 'كل يوم تفتح فيه المصحف يُضاف إلى أيام المداومة المتواصلة. في «الإعدادات» ترى نسبة التزامك بهدفك في آخر ٧ أيام، ويمكنك إضافة ويدجت «المداومة» إلى الشاشة الرئيسية.'],
+  ['M', 'headset', 'الاستماع والحفظ', 'اضغط السماعة أسفل اليسار ليظهر شريط الصوت، ثم اضغط أي آية ليبدأ القارئ منها. من الشريط تختار القارئ، وتكرّر الآيات للحفظ، وتغيّر سرعة القراءة.'],
+  ['M', 'bookmark', 'أدوات أخرى', 'علامة الخيط أعلى الصفحة تحفظ مكانك. زر «التفسير» يعرض تفسير الصفحة. اضغط مطوّلًا على آية لنشرها. والتنبيهات اليومية تذكّرك بوردك، وتتحكم فيها من «الإعدادات».'],
+];
+function Tutorial({ step, setStep, onDone }) {
+  const [set, icon, title, text] = TUTORIAL[step], Icon = set === 'C' ? MaterialCommunityIcons : MaterialIcons, last = step === TUTORIAL.length - 1;
+  return (
+    <SafeAreaProvider><SafeAreaView style={[st.modal, { padding: 24, justifyContent: 'center' }]}>
+      <View style={{ alignItems: 'center' }}>
+        <Icon name={icon} size={96} color="#1b6e3c" />
+        <Text style={[st.title, { textAlign: 'center', fontSize: 22, marginTop: 20 }]}>{title}</Text>
+        <Text style={{ fontSize: 17, lineHeight: 30, textAlign: 'center', color: '#1d2b22', marginTop: 12 }}>{text}</Text>
+        <Text style={{ color: '#5f9a72', marginTop: 18 }}>{ar(step + 1)} / {ar(TUTORIAL.length)}</Text>
+      </View>
+      <Btn t={last ? 'ابدأ القراءة' : 'التالي'} on={() => (last ? onDone() : setStep(step + 1))} style={{ marginTop: 28 }} />
+      {step > 0 && <Btn t="السابق" on={() => setStep(step - 1)} style={st.btn2} />}
+      {!last && <Btn t="تخطي" on={onDone} style={st.btn2} />}
+    </SafeAreaView></SafeAreaProvider>
+  );
+}
+
 export default function Root() { return <Recover><App /></Recover>; }
 
 function App() {
@@ -219,6 +244,7 @@ function App() {
   const [rep, setRep] = useState({ fs: 1, fa: 1, ts: 1, ta: 7, ayah: 1, range: 1 });
   const [dl, setDl] = useState(null); // download progress 0..1
   const [listH, setListH] = useState(0);
+  const [tut, setTut] = useState(cfg.tutorial ? null : 0); // tutorial step; shown on the first launch
   const [share, setShare] = useState(null); // { from, to }: ayah range being shared (long press on an ayah)
   const [pick, setPick] = useState(null); // 'fs' | 'ts': which surah the picker sets
   const cancel = useRef(false);
@@ -258,7 +284,10 @@ function App() {
   });
   useEffect(() => { visit(page.current); }, []);
   // Rebuilt on every app open: opening the mushaf counts as today's reading, so today's remaining reminders are dropped.
-  useEffect(() => { const t = setTimeout(() => setReminders(cfg.reminders, cfg.times).catch((e) => console.warn(e)), 800); return () => clearTimeout(t); }, [cfg.reminders, cfg.times]);
+  useEffect(() => { // waits for the tutorial to finish, so the notification permission prompt does not cover it
+    if (!cfg.tutorial) return;
+    const t = setTimeout(() => setReminders(cfg.reminders, cfg.times).catch((e) => console.warn(e)), 800); return () => clearTimeout(t);
+  }, [cfg.reminders, cfg.times, cfg.tutorial]);
   useEffect(() => { const t = setTimeout(refreshWidget, 500); return () => clearTimeout(t); }, [cfg.read, cfg.goal, cfg.streak]); // keep the home-screen widget in sync
   const mark = cur ?? cfg.last; // highlighted ayah: the one playing, else the last one tapped/played
 
@@ -411,6 +440,10 @@ function App() {
         </Modal></SafeAreaView></SafeAreaProvider>
       </Modal>
 
+      <Modal visible={tut != null} onRequestClose={() => { update({ tutorial: true }); setTut(null); }}>
+        {tut != null && <Tutorial step={tut} setStep={setTut} onDone={() => { update({ tutorial: true }); setTut(null); }} />}
+      </Modal>
+
       <Modal visible={modal === 'tafsir'} onRequestClose={() => setModal(null)}>
         {modal === 'tafsir' && <Tafsir n={page.current + 1} id={cfg.tafsir} onClose={() => setModal(null)} />}
       </Modal>
@@ -432,6 +465,7 @@ function App() {
       <Modal visible={modal === 'settings'} onRequestClose={() => setModal(null)}>
         <SafeAreaProvider><SafeAreaView style={st.modal}><ScrollView contentContainerStyle={{ padding: 16 }}>
           <Text style={st.title}>الإعدادات</Text>
+          <Btn t="شرح التطبيق" on={() => { setModal(null); setTut(0); }} style={st.btn2} />
           <Text style={st.sub}>طريقة العرض</Text>
           <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
             <Btn t="الصفحة كاملة" on={() => update({ mode: 'normal' })} style={[{ flex: 1 }, cfg.mode !== 'normal' && st.btn2]} />
