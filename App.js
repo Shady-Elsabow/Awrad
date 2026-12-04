@@ -574,7 +574,7 @@ const makeStyles = (C) => StyleSheet.create({
   headTxt: { fontFamily: F, fontSize: 12, lineHeight: 20, color: C.title },
   surah: { fontFamily: F, textAlign: 'center', color: C.title }, // name of a surah that starts mid-page (the page header names the first one)
   qline: { fontFamily: 'Hafs', color: C.text, writingDirection: 'rtl' },
-  flow: { fontSize: 24, lineHeight: 52, textAlign: 'right' },
+  flow: { fontSize: 24, lineHeight: 52, textAlign: 'center' },
   hl: { backgroundColor: C.hl },
   num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: C.accent, borderTopWidth: 1, borderColor: C.line },
   more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: C.barA, borderRadius: 20, padding: 4 },
