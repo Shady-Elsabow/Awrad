@@ -306,11 +306,11 @@ function App() {
       playFrom((surahEnd(tracks.current[last].k) + 1) % ALL.length);
   }), [status.didJustFinish]);
 
-  useEffect(safe(() => { // reciter changed while playing: the current ayah finishes, the new reciter starts from the next one
-    const i = status.currentIndex, t = tracks.current;
+  useEffect(safe(() => { // reciter changed while a playlist is loaded: restart the current ayah right away in the new voice
+    const t = tracks.current.slice(status.currentIndex);
     if (!status.trackCount || !t.length) return;
-    for (let j = t.length - 1; j > i; j--) pl.remove(j);
-    for (let j = i + 1; j < t.length; j++) { t[j] = { ...t[j], uri: trackUri(cfg.reciter, t[j].s, t[j].a) }; pl.add({ uri: t[j].uri }); }
+    tracks.current = t.map((x) => ({ ...x, uri: trackUri(cfg.reciter, x.s, x.a) }));
+    startPlaylist(pl, tracks.current, Q.surahs[ALL[t[0].k].s - 1][0]).then(() => { pl.playbackRate = cfg.rate; }).catch((e) => console.warn(e));
   }), [cfg.reciter]);
 
   if (!loaded) return null;
