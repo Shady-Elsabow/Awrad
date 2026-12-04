@@ -10,6 +10,7 @@ import { fontName, fontReady, loadPageFont, downloadAllFonts } from './mushaf-fo
 import { readCache, writeCache } from './cache';
 import { setReminders, DEFAULT_TIMES } from './reminders';
 import RECITERS from './reciters.json'; // from everyayah.com/data/recitations.js. Translation/dubbed recordings are parked in reciters-translations.json (removed for now, Dec 2026).
+import { searchReciters } from './search';
 import { ALL, indexOf, buildTracks, trackUri, startPlaylist, downloadAll, deleteDownload } from './player';
 import { loadSettings, saveSettings } from './settings';
 import { refreshWidget } from './widget';
@@ -261,6 +262,7 @@ function App() {
   const [rep, setRep] = useState({ fs: 1, fa: 1, ts: 1, ta: 7, ayah: 1, range: 1 });
   const [dl, setDl] = useState(null); // download progress 0..1
   const [listH, setListH] = useState(0);
+  const [rq, setRq] = useState(''); // reciter search text
   const [doneW, setDoneW] = useState(100); // measured width of the counter tab: the page header is laid out around it
   applyTheme(cfg.theme);
   const [tut, setTut] = useState(cfg.tutorial ? null : 0); // tutorial step; shown on the first launch
@@ -417,7 +419,7 @@ function App() {
           marked={cfg.bookmark === i} onMark={() => update({ bookmark: cfg.bookmark === i ? null : i })} />} />
       <Animated.View style={{ height: barH }}>{/* the bar sinks when audio is off; the headphones tab stays */}
         <View style={{ flex: 1, overflow: 'hidden' }}><View style={[st.player, { height: 60 }]}>
-        <Pressable style={st.rc} onPress={() => setModal('reciter')}>
+        <Pressable style={st.rc} onPress={() => { setRq(''); setModal('reciter'); }}>
           <Text style={st.rcTxt} numberOfLines={1}>{reciterOf(cfg.reciter).short}</Text><MaterialIcons name="arrow-drop-up" size={20} color={C.on} />
         </Pressable>
         <View style={{ flex: 1, flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 }}><>
@@ -562,8 +564,12 @@ function App() {
               ? <Btn t="✓ محمّل — حذف التحميل" style={st.btn2} on={() => { deleteDownload(cfg.reciter); const d = { ...cfg.downloaded }; delete d[cfg.reciter]; update({ downloaded: d }); }} />
               : dl == null ? <Btn t="تحميل المصحف كامل بصوت هذا القارئ" on={download} />
                 : <Btn t={`جاري التحميل ${ar(Math.floor(dl * 100))}٪ — إلغاء`} style={st.btn2} on={() => { cancel.current = true; }} />}
+            <TextInput style={[st.input, { width: '100%', textAlign: 'right', marginTop: 8 }]} placeholder="ابحث باسم القارئ" placeholderTextColor={C.btn2} value={rq} onChangeText={setRq} />
           </View>
-          <FlatList data={RECITERS} keyExtractor={(r) => r.subfolder} initialScrollIndex={Math.max(0, RECITERS.findIndex((r) => r.subfolder === cfg.reciter) - 3)}
+          {/* typing ranks the reciters by similarity to the text, best first */}
+          <FlatList key={rq ? 'search' : 'all'} data={searchReciters(RECITERS, rq)} keyExtractor={(r) => r.subfolder} keyboardShouldPersistTaps="handled"
+            initialScrollIndex={rq ? 0 : Math.max(0, RECITERS.findIndex((r) => r.subfolder === cfg.reciter) - 3)}
+            ListEmptyComponent={<Text style={[st.rowTxt, { textAlign: 'center', padding: 16 }]}>لا يوجد قارئ بهذا الاسم</Text>}
             getItemLayout={(_, i) => ({ length: 52, offset: 52 * i, index: i })}
             renderItem={({ item: r }) => (
               <Pressable onPress={() => { if (dl == null) { update({ reciter: r.subfolder }); setModal(null); } }} style={[st.prow, { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' }, r.subfolder === cfg.reciter && { backgroundColor: C.soft }]}>
