@@ -10,7 +10,7 @@ import Q from './quran.json';
 import QCF from './qcf-fonts';
 import { setReminders, DEFAULT_TIMES } from './reminders';
 import RECITERS from './reciters.json'; // from everyayah.com/data/recitations.js. Translation/dubbed recordings are parked in reciters-translations.json (removed for now, Dec 2026).
-import { ALL, indexOf, buildTracks, startPlaylist, downloadAll, deleteDownload } from './player';
+import { ALL, indexOf, buildTracks, trackUri, startPlaylist, downloadAll, deleteDownload } from './player';
 import { loadSettings, saveSettings } from './settings';
 import { refreshWidget } from './widget';
 
@@ -269,6 +269,13 @@ function App() {
     if (cont.current && status.didJustFinish && status.currentIndex === last)
       playFrom((surahEnd(tracks.current[last].k) + 1) % ALL.length);
   }), [status.didJustFinish]);
+
+  useEffect(safe(() => { // reciter changed while playing: the current ayah finishes, the new reciter starts from the next one
+    const i = status.currentIndex, t = tracks.current;
+    if (!status.trackCount || !t.length) return;
+    for (let j = t.length - 1; j > i; j--) pl.remove(j);
+    for (let j = i + 1; j < t.length; j++) { t[j] = { ...t[j], uri: trackUri(cfg.reciter, t[j].s, t[j].a) }; pl.add({ uri: t[j].uri }); }
+  }), [cfg.reciter]);
 
   if (!loaded) return null;
   const go = safe((p) => { setModal(null); page.current = p - 1; visit(p - 1); list.current.scrollToIndex({ index: p - 1, animated: false }); });

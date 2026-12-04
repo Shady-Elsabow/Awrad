@@ -9,7 +9,7 @@ const pad = (n) => String(n).padStart(3, '0');
 const name = (s, a) => `${pad(s)}${pad(a)}.mp3`;
 const dir = (folder) => new Directory(Paths.document, folder);
 
-function uri(folder, s, a) {
+export function trackUri(folder, s, a) {
   try { const f = new File(dir(folder), name(s, a)); if (f.exists) return f.uri; } catch {}
   return `https://everyayah.com/data/${folder}/${name(s, a)}`;
 }
@@ -21,8 +21,8 @@ export function buildTracks(folder, from, to, ayahRep, rangeRep) {
     for (let k = from; k <= to; k++) {
       const { s, a } = ALL[k];
       for (let i = 0; i < ayahRep; i++) {
-        if (a === 1 && s !== 1 && s !== 9 && i === 0) out.push({ k, uri: uri(folder, 1, 1) }); // basmala
-        out.push({ k, uri: uri(folder, s, a) });
+        if (a === 1 && s !== 1 && s !== 9 && i === 0) out.push({ k, s: 1, a: 1, uri: trackUri(folder, 1, 1) }); // basmala
+        out.push({ k, s, a, uri: trackUri(folder, s, a) });
       }
     }
   return out;
