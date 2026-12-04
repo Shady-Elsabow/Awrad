@@ -43,18 +43,20 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare }) {
   const [box, setBox] = useState(null);
   const [ready, setReady] = useState(fontReady(n));
   const [failed, setFailed] = useState(false);
-  useEffect(() => { // on failure: keep retrying every 3 s for as long as the page is shown
-    let live = true, t;
-    const go = () => loadPageFont(n).then(() => live && setReady(true)).catch((e) => { console.warn(e); if (live) { setFailed(true); t = setTimeout(go, 3000); } });
-    if (!ready) go();
+  const [round, setRound] = useState(0); // bumped by the "retry" button
+  useEffect(() => { // on failure: 3 automatic retries (after 2, 4 and 8 s), then stop and offer a retry button
+    let live = true, t, tries = 0;
+    const go = () => loadPageFont(n).then(() => live && setReady(true)).catch((e) => { console.warn(e); if (!live) return; if (tries < 3) t = setTimeout(go, 2000 << tries++); else setFailed(true); });
+    if (!ready) { setFailed(false); go(); }
     return () => { live = false; clearTimeout(t); };
-  }, []);
+  }, [round]);
   const first = n <= 2, top = ALL[START[n - 1]].s; // pages 1-2: short centered lines; top: the surah already named in the page header
   const widths = Q.w2[n - 1], avail = box ? box.w * 0.98 : 0;
   const fs = box ? Math.min(avail / median(widths), box.h / 15 / 1.6) : 0; // lines fill the width; a rare longer line shrinks a little
   return (
     <View style={{ flex: 1, justifyContent: first && ready ? 'center' : 'space-between' }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-      {!ready && <Text style={{ textAlign: 'center', fontSize: 12, color: failed ? C.red : C.btn2 }}>{failed ? 'تعذر تحميل خط المصحف لهذه الصفحة، جاري إعادة المحاولة… تأكد من الاتصال بالإنترنت' : 'جاري تحميل خط الصفحة…'}</Text>}
+      {!ready && <Text style={{ textAlign: 'center', fontSize: 12, color: failed ? C.red : C.btn2 }}>{failed ? 'تعذر تحميل خط المصحف لهذه الصفحة، تأكد من الاتصال بالإنترنت' : 'جاري تحميل خط الصفحة…'}</Text>}
+      {!ready && failed && <Pressable onPress={() => setRound(round + 1)} style={{ alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 4, borderRadius: 12, backgroundColor: C.accent }}><Text style={{ color: C.onAccent, fontSize: 12, fontWeight: 'bold' }}>إعادة المحاولة</Text></Pressable>}
       {!ready && <FlowText lines={flow} top={top} cur={cur} onAyah={onAyah} onShare={onShare} />}
       {ready && fs > 0 && lines.map((l, i) => {
         if (l === 'b') return <Text key={i} style={[st.qline, { fontSize: fs * 0.85, textAlign: 'center' }]}>{BASMALA}</Text>;
