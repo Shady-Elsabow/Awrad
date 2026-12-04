@@ -1,5 +1,5 @@
 import { Component, useEffect, useRef, useState } from 'react';
-import { Animated, FlatList, Modal, Pressable, ScrollView, Share, Text, TextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
+import { Animated, FlatList, Modal, Pressable, ScrollView, Share, StatusBar, Text, TextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
@@ -20,7 +20,7 @@ const surahEnd = (k) => { let e = k; while (ALL[e + 1]?.s === ALL[k].s) e++; ret
 const COUNT = Q.surahs.map((_, i) => ALL.filter((x) => x.s === i + 1).length);
 const START = Q.pages.map((_, i) => ALL.findIndex((x) => x.page === i)); // first ayah index of each page
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
-const DEFAULT = { times: DEFAULT_TIMES, tafsir: 16, reminders: true, goal: 2, streak: 0, read: {}, rate: 1, audio: false, mode: 'comfort', reciter: 'Husary_64kbps', downloaded: {} };
+const DEFAULT = { theme: 'light', times: DEFAULT_TIMES, tafsir: 16, reminders: true, goal: 2, streak: 0, read: {}, rate: 1, audio: false, mode: 'comfort', reciter: 'Husary_64kbps', downloaded: {} };
 const reciterOf = (f) => RECITERS.find((r) => r.subfolder === f) || RECITERS[0];
 // Errors are swallowed (logged only) so nothing ever closes the app.
 const safe = (fn) => (...a) => { try { const r = fn(...a); r?.catch?.((e) => console.warn(e)); return r; } catch (e) { console.warn(e); } };
@@ -48,7 +48,7 @@ function MushafLines({ n, cur, onAyah, onShare }) {
         if (l === 'b') return <Text key={i} style={[st.qline, { fontSize: fs * 0.85, textAlign: 'center' }]}>{BASMALA}</Text>;
         if (typeof l === 'string') return <Text key={i} style={[st.surah, { fontSize: fs * 0.8, lineHeight: fs * 1.5 }]}>{Q.surahs[+l.slice(1) - 1][0]}</Text>;
         return (
-          <Text key={i} numberOfLines={1} style={{ fontFamily: name, fontSize: fs, lineHeight: fs * 1.6, textAlign: 'center', color: '#222', marginVertical: first ? fs * 0.3 : 0 }}>
+          <Text key={i} numberOfLines={1} style={{ fontFamily: name, fontSize: fs, lineHeight: fs * 1.6, textAlign: 'center', color: C.text, marginVertical: first ? fs * 0.3 : 0 }}>
             {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{(j ? ' ' : '') + t}</Text>)}
           </Text>
         );
@@ -97,7 +97,7 @@ function FlowText({ lines, cur, onAyah, onShare }) {
       </ScrollView>
       {more && (
         <Pressable style={st.more} onPress={() => sv.current?.scrollTo({ y: view.current.y + view.current.h * 0.8, animated: true })}>
-          <MaterialIcons name="keyboard-double-arrow-down" size={26} color="#fff" />
+          <MaterialIcons name="keyboard-double-arrow-down" size={26} color={C.on} />
         </Pressable>
       )}
     </View>
@@ -115,11 +115,11 @@ function WeekChart({ read, goal }) {
         const pct = Math.round((100 * (read[dayKey(d)] || []).length) / Math.max(1, goal)); // may exceed 100%
         return (
           <View key={d} style={{ alignItems: 'center', flex: 1 }}>
-            <Text style={{ fontSize: 11, color: '#1d2b22' }}>{ar(pct)}٪</Text>
-            <View style={{ width: 22, height: 80, justifyContent: 'flex-end', backgroundColor: '#e3f1e7', borderRadius: 4, overflow: 'hidden' }}>
-              <View style={{ height: `${Math.min(100, pct)}%`, backgroundColor: pct >= 100 ? '#1b6e3c' : '#7fb08f' }} />
+            <Text style={{ fontSize: 11, color: C.text }}>{ar(pct)}٪</Text>
+            <View style={{ width: 22, height: 80, justifyContent: 'flex-end', backgroundColor: C.soft, borderRadius: 4, overflow: 'hidden' }}>
+              <View style={{ height: `${Math.min(100, pct)}%`, backgroundColor: pct >= 100 ? C.accent : C.line }} />
             </View>
-            <Text style={{ fontSize: 13, color: d === 0 ? '#b3261e' : '#1d2b22', fontWeight: d === 0 ? 'bold' : 'normal' }}>{DAYS[new Date(Date.now() - d * 864e5).getDay()]}</Text>
+            <Text style={{ fontSize: 13, color: d === 0 ? C.red : C.text, fontWeight: d === 0 ? 'bold' : 'normal' }}>{DAYS[new Date(Date.now() - d * 864e5).getDay()]}</Text>
           </View>
         );
       })}
@@ -164,15 +164,15 @@ function Tafsir({ n, id, onClose }) {
     <SafeAreaProvider><SafeAreaView style={st.modal}>
       <View style={[st.bar, { alignItems: 'center' }]}>
         <Text style={st.barTxt}>{TAFSIRS.find((t) => t[0] === id)?.[1]} - صفحة {ar(n)}</Text>
-        <Pressable style={st.barBtn} onPress={onClose}><MaterialIcons name="close" size={22} color="#fff" /><Text style={st.barTxt}>إخفاء التفسير</Text></Pressable>
+        <Pressable style={st.barBtn} onPress={onClose}><MaterialIcons name="close" size={22} color={C.on} /><Text style={st.barTxt}>إخفاء التفسير</Text></Pressable>
       </View>
       <ScrollView contentContainerStyle={{ padding: 16 }}>
         {err && <Text style={[st.rowTxt, { textAlign: 'center' }]}>تعذر تحميل التفسير، تأكد من الاتصال بالإنترنت</Text>}
         {!rows && !err && <Text style={[st.rowTxt, { textAlign: 'center' }]}>جاري تحميل التفسير…</Text>}
         {rows?.map((g) => (
           <View key={g.ks[0]} style={{ marginBottom: 18 }}>
-            <Text style={[st.qline, { fontSize: 21, lineHeight: 44, textAlign: 'right', color: '#0f4f2a' }]}>{g.ks.map((k) => `${ayahText(k)} ${ar(ALL[k].a)}`).join(' ')}</Text>
-            <Text style={{ fontSize: 17, lineHeight: 30, textAlign: 'right', color: '#1d2b22', writingDirection: 'rtl' }}>{g.text}</Text>
+            <Text style={[st.qline, { fontSize: 21, lineHeight: 44, textAlign: 'right', color: C.title }]}>{g.ks.map((k) => `${ayahText(k)} ${ar(ALL[k].a)}`).join(' ')}</Text>
+            <Text style={{ fontSize: 17, lineHeight: 30, textAlign: 'right', color: C.text, writingDirection: 'rtl' }}>{g.text}</Text>
           </View>
         ))}
       </ScrollView>
@@ -190,7 +190,7 @@ function Page({ lines, n, width, height, fit, cur, onAyah, onShare, marked, onMa
       </View>
       {/* bookmark ribbon, like the thread in a printed mushaf */}
       <Pressable onPress={onMark} hitSlop={12} style={st.ribbon}>
-        <MaterialIcons name={marked ? 'bookmark' : 'bookmark-border'} size={marked ? 40 : 26} color={marked ? '#b3261e' : '#7fb08f'} />
+        <MaterialIcons name={marked ? 'bookmark' : 'bookmark-border'} size={marked ? 40 : 26} color={marked ? C.red : C.line} />
       </Pressable>
       {fit ? <MushafLines n={n} cur={cur} onAyah={onAyah} onShare={onShare} /> : <FlowText lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} />}
       <Text style={[st.num, fit && st.noLine]}>{ar(n)}</Text>
@@ -199,7 +199,7 @@ function Page({ lines, n, width, height, fit, cur, onAyah, onShare, marked, onMa
 }
 
 const Btn = ({ t, on, style }) => <Pressable onPress={safe(on)} style={[st.btn, style]}><Text style={st.btnTxt}>{t}</Text></Pressable>;
-const Ico = ({ n, on, style, size = 24 }) => <Pressable onPress={safe(on)} style={[st.btn, style]}><MaterialIcons name={n} size={size} color="#fff" /></Pressable>;
+const Ico = ({ n, on, style, size = 24 }) => <Pressable onPress={safe(on)} style={[st.btn, style]}><MaterialIcons name={n} size={size} color={C.on} /></Pressable>;
 const Num = ({ label, v, set, max = 999, min = 1, step = 1 }) => (
   <View style={st.field}><Text style={st.rowTxt}>{label}</Text>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -222,10 +222,10 @@ function Tutorial({ step, setStep, onDone }) {
   return (
     <SafeAreaProvider><SafeAreaView style={[st.modal, { padding: 24, justifyContent: 'center' }]}>
       <View style={{ alignItems: 'center' }}>
-        <Icon name={icon} size={96} color="#1b6e3c" />
+        <Icon name={icon} size={96} color={C.accent} />
         <Text style={[st.title, { textAlign: 'center', fontSize: 22, marginTop: 20 }]}>{title}</Text>
-        <Text style={{ fontSize: 17, lineHeight: 30, textAlign: 'center', color: '#1d2b22', marginTop: 12 }}>{text}</Text>
-        <Text style={{ color: '#5f9a72', marginTop: 18 }}>{ar(step + 1)} / {ar(TUTORIAL.length)}</Text>
+        <Text style={{ fontSize: 17, lineHeight: 30, textAlign: 'center', color: C.text, marginTop: 12 }}>{text}</Text>
+        <Text style={{ color: C.btn2, marginTop: 18 }}>{ar(step + 1)} / {ar(TUTORIAL.length)}</Text>
       </View>
       <Btn t={last ? 'ابدأ القراءة' : 'التالي'} on={() => (last ? onDone() : setStep(step + 1))} style={{ marginTop: 28 }} />
       {step > 0 && <Btn t="السابق" on={() => setStep(step - 1)} style={st.btn2} />}
@@ -244,6 +244,7 @@ function App() {
   const [rep, setRep] = useState({ fs: 1, fa: 1, ts: 1, ta: 7, ayah: 1, range: 1 });
   const [dl, setDl] = useState(null); // download progress 0..1
   const [listH, setListH] = useState(0);
+  applyTheme(cfg.theme);
   const [tut, setTut] = useState(cfg.tutorial ? null : 0); // tutorial step; shown on the first launch
   const [share, setShare] = useState(null); // { from, to }: ayah range being shared (long press on an ayah)
   const [pick, setPick] = useState(null); // 'fs' | 'ts': which surah the picker sets
@@ -288,7 +289,7 @@ function App() {
     if (!cfg.tutorial) return;
     const t = setTimeout(() => setReminders(cfg.reminders, cfg.times).catch((e) => console.warn(e)), 800); return () => clearTimeout(t);
   }, [cfg.reminders, cfg.times, cfg.tutorial]);
-  useEffect(() => { const t = setTimeout(refreshWidget, 500); return () => clearTimeout(t); }, [cfg.read, cfg.goal, cfg.streak]); // keep the home-screen widget in sync
+  useEffect(() => { const t = setTimeout(refreshWidget, 500); return () => clearTimeout(t); }, [cfg.read, cfg.goal, cfg.streak, cfg.theme]); // keep the home-screen widget in sync
   const mark = cur ?? cfg.last; // highlighted ayah: the one playing, else the last one tapped/played
 
   useEffect(safe(() => {
@@ -353,23 +354,24 @@ function App() {
   };
 
   return (
-    <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: '#fffdf7' }}>
+    <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+      <StatusBar barStyle={cfg.theme === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={C.bg} />
       <View style={st.bar}>
-        <Pressable style={st.barBtn} onPress={() => setModal('index')}><MaterialIcons name="menu" size={22} color="#fff" /><Text style={st.barTxt}>الفهرس</Text></Pressable>
-        <Pressable style={st.barBtn} onPress={() => setModal('tafsir')}><MaterialIcons name="menu-book" size={20} color="#fff" /><Text style={st.barTxt}>التفسير</Text></Pressable>
+        <Pressable style={st.barBtn} onPress={() => setModal('index')}><MaterialIcons name="menu" size={22} color={C.on} /><Text style={st.barTxt}>الفهرس</Text></Pressable>
+        <Pressable style={st.barBtn} onPress={() => setModal('tafsir')}><MaterialIcons name="menu-book" size={20} color={C.on} /><Text style={st.barTxt}>التفسير</Text></Pressable>
         <Pressable style={st.barBtn} onPress={() => update({ mode: cfg.mode === 'normal' ? 'comfort' : 'normal' })}>
-          <MaterialIcons name="visibility" size={22} color="#fff" />
+          <MaterialIcons name="visibility" size={22} color={C.on} />
           <Text style={st.barTxt}>{cfg.mode === 'normal' ? 'خط كبير' : 'الصفحة كاملة'}</Text>
         </Pressable>
-        <Pressable style={st.barBtn} onPress={() => setModal('settings')}><MaterialIcons name="settings" size={22} color="#fff" /><Text style={st.barTxt}>الإعدادات</Text></Pressable>
+        <Pressable style={st.barBtn} onPress={() => setModal('settings')}><MaterialIcons name="settings" size={22} color={C.on} /><Text style={st.barTxt}>الإعدادات</Text></Pressable>
       </View>
       <View style={{ zIndex: 3 }}>
-        <Pressable style={[st.done, readToday && { backgroundColor: '#1b6e3c' }]} onPress={onDone}>
-          <MaterialIcons name={readToday ? 'check-circle' : 'radio-button-unchecked'} size={18} color={readToday ? '#fff' : '#1b6e3c'} />
-          <Text style={{ color: readToday ? '#fff' : '#1b6e3c', fontSize: 13, fontWeight: 'bold' }}>تم</Text>
+        <Pressable style={[st.done, readToday && { backgroundColor: C.accent }]} onPress={onDone}>
+          <MaterialIcons name={readToday ? 'check-circle' : 'radio-button-unchecked'} size={18} color={readToday ? C.onAccent : C.accent} />
+          <Text style={{ color: readToday ? C.onAccent : C.accent, fontSize: 13, fontWeight: 'bold' }}>تم</Text>
         </Pressable>
       </View>
-      <FlatList ref={list} data={Q.pages} horizontal pagingEnabled inverted key={width + cfg.mode} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
+      <FlatList ref={list} data={Q.pages} horizontal pagingEnabled inverted key={width + cfg.mode + cfg.theme} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
         keyExtractor={(_, i) => String(i)} initialNumToRender={2} windowSize={3} extraData={[mark, cfg.bookmark]} initialScrollIndex={page.current}
         onMomentumScrollEnd={(e) => { page.current = Math.round(e.nativeEvent.contentOffset.x / width); visit(page.current); }}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
@@ -379,7 +381,7 @@ function App() {
       <Animated.View style={{ height: barH }}>{/* the bar sinks when audio is off; the headphones tab stays */}
         <View style={{ flex: 1, overflow: 'hidden' }}><View style={[st.player, { height: 60 }]}>
         <Pressable style={st.rc} onPress={() => setModal('reciter')}>
-          <Text style={st.rcTxt} numberOfLines={1}>{reciterOf(cfg.reciter).short}</Text><MaterialIcons name="arrow-drop-up" size={20} color="#fff" />
+          <Text style={st.rcTxt} numberOfLines={1}>{reciterOf(cfg.reciter).short}</Text><MaterialIcons name="arrow-drop-up" size={20} color={C.on} />
         </Pressable>
         <View style={{ flex: 1, flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 }}><>
           <Ico n="skip-next" size={20} style={st.pbtn} on={() => skip(-1)} />
@@ -391,15 +393,15 @@ function App() {
           </Pressable>
         </></View>
         </View></View>
-        <Pressable style={st.hp} onPress={toggleAudio}><MaterialIcons name={cfg.audio ? 'headset' : 'headset-off'} size={22} color="#fff" /></Pressable>
+        <Pressable style={st.hp} onPress={toggleAudio}><MaterialIcons name={cfg.audio ? 'headset' : 'headset-off'} size={22} color={C.on} /></Pressable>
       </Animated.View>
 
       <Modal visible={modal === 'index'} onRequestClose={() => setModal(null)}>
         <SafeAreaProvider><SafeAreaView style={st.modal}>
           {cfg.bookmark != null && (
-            <Pressable onPress={() => go(cfg.bookmark + 1)} style={[st.row, { backgroundColor: '#fbeaea' }]}>
-              <Text style={[st.rowTxt, { color: '#b3261e', fontWeight: 'bold' }]}>العلامة: {Q.surahs[ALL[START[cfg.bookmark]].s - 1][0]}</Text>
-              <Text style={[st.rowTxt, { color: '#b3261e' }]}>صفحة {ar(cfg.bookmark + 1)}</Text>
+            <Pressable onPress={() => go(cfg.bookmark + 1)} style={[st.row, { backgroundColor: C.redSoft }]}>
+              <Text style={[st.rowTxt, { color: C.red, fontWeight: 'bold' }]}>العلامة: {Q.surahs[ALL[START[cfg.bookmark]].s - 1][0]}</Text>
+              <Text style={[st.rowTxt, { color: C.red }]}>صفحة {ar(cfg.bookmark + 1)}</Text>
             </Pressable>
           )}
           <FlatList data={Q.surahs} keyExtractor={(_, i) => String(i)}
@@ -431,7 +433,7 @@ function App() {
               <FlatList data={Q.surahs} keyExtractor={(_, i) => String(i)} initialScrollIndex={Math.max(0, rep[pick] - 3) || 0}
                 getItemLayout={(_, i) => ({ length: 52, offset: 52 * i, index: i })}
                 renderItem={({ item: [name], index: i }) => (
-                  <Pressable style={[st.prow, rep[pick] === i + 1 && { backgroundColor: '#e3f1e7' }]}
+                  <Pressable style={[st.prow, rep[pick] === i + 1 && { backgroundColor: C.soft }]}
                     onPress={() => { setRep(pick === 'fs' ? { ...rep, fs: i + 1, fa: 1 } : { ...rep, ts: i + 1, ta: COUNT[i] }); setPick(null); }}>
                     <Text style={st.rowTxt}>{ar(i + 1)}. {name}</Text>
                   </Pressable>)} />
@@ -466,6 +468,11 @@ function App() {
         <SafeAreaProvider><SafeAreaView style={st.modal}><ScrollView contentContainerStyle={{ padding: 16 }}>
           <Text style={st.title}>الإعدادات</Text>
           <Btn t="شرح التطبيق" on={() => { setModal(null); setTut(0); }} style={st.btn2} />
+          <Text style={st.sub}>المظهر</Text>
+          <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
+            <Btn t="فاتح" on={() => update({ theme: 'light' })} style={[{ flex: 1 }, cfg.theme === 'dark' && st.btn2]} />
+            <Btn t="داكن" on={() => update({ theme: 'dark' })} style={[{ flex: 1 }, cfg.theme !== 'dark' && st.btn2]} />
+          </View>
           <Text style={st.sub}>طريقة العرض</Text>
           <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
             <Btn t="الصفحة كاملة" on={() => update({ mode: 'normal' })} style={[{ flex: 1 }, cfg.mode !== 'normal' && st.btn2]} />
@@ -494,7 +501,7 @@ function App() {
           </>}
           <Text style={st.sub}>المداومة</Text>
           <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6 }}>
-            <MaterialCommunityIcons name="palm-tree" size={28} color="#1b6e3c" />
+            <MaterialCommunityIcons name="palm-tree" size={28} color={C.accent} />
             <Text style={st.rowTxt}>{ar(cfg.streak || 0)} يوم متواصل</Text>
           </View>
           <Num label="الهدف اليومي (صفحات)" v={cfg.goal} max={604} set={(v) => update({ goal: Math.max(1, v) })} />
@@ -517,7 +524,7 @@ function App() {
           <FlatList data={RECITERS} keyExtractor={(r) => r.subfolder} initialScrollIndex={Math.max(0, RECITERS.findIndex((r) => r.subfolder === cfg.reciter) - 3)}
             getItemLayout={(_, i) => ({ length: 52, offset: 52 * i, index: i })}
             renderItem={({ item: r }) => (
-              <Pressable onPress={() => { if (dl == null) { update({ reciter: r.subfolder }); setModal(null); } }} style={[st.prow, { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' }, r.subfolder === cfg.reciter && { backgroundColor: '#e3f1e7' }]}>
+              <Pressable onPress={() => { if (dl == null) { update({ reciter: r.subfolder }); setModal(null); } }} style={[st.prow, { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' }, r.subfolder === cfg.reciter && { backgroundColor: C.soft }]}>
                 <Text style={st.rowTxt}>{r.name}</Text>{cfg.downloaded[r.subfolder] && <Text style={st.rowTxt}>✓</Text>}
               </Pressable>)} />
           </Pressable>
@@ -527,42 +534,53 @@ function App() {
   );
 }
 
-const st = StyleSheet.create({
+const makeStyles = (C) => StyleSheet.create({
   page: { paddingHorizontal: 24, paddingVertical: 16 },
   pageFit: { paddingHorizontal: 6, paddingVertical: 4 },
   noLine: { borderTopWidth: 0, borderBottomWidth: 0 },
-  head: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#e3f1e7', borderWidth: 1.5, borderColor: '#1b6e3c', borderRadius: 22, paddingHorizontal: 16, marginBottom: 6 }, // ornamental band like printed mushafs
-  headTxt: { fontFamily: F, fontSize: 16, color: '#0f4f2a', paddingVertical: 3 },
-  surah: { fontFamily: F, textAlign: 'center', color: '#0f4f2a', backgroundColor: '#e3f1e7', borderWidth: 1.5, borderColor: '#1b6e3c', borderRadius: 22, marginVertical: 6, overflow: 'hidden' },
-  qline: { fontFamily: 'Hafs', color: '#222', writingDirection: 'rtl' },
+  head: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', backgroundColor: C.soft, borderWidth: 1.5, borderColor: C.accent, borderRadius: 22, paddingHorizontal: 16, marginBottom: 6 }, // ornamental band like printed mushafs
+  headTxt: { fontFamily: F, fontSize: 16, color: C.title, paddingVertical: 3 },
+  surah: { fontFamily: F, textAlign: 'center', color: C.title, backgroundColor: C.soft, borderWidth: 1.5, borderColor: C.accent, borderRadius: 22, marginVertical: 6, overflow: 'hidden' },
+  qline: { fontFamily: 'Hafs', color: C.text, writingDirection: 'rtl' },
   flow: { fontSize: 24, lineHeight: 52, textAlign: 'right' },
-  hl: { backgroundColor: '#cfe3ef' },
-  num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: '#1b6e3c', borderTopWidth: 1, borderColor: '#7fb08f' },
-  more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: 'rgba(27,110,60,0.85)', borderRadius: 20, padding: 4 },
+  hl: { backgroundColor: C.hl },
+  num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: C.accent, borderTopWidth: 1, borderColor: C.line },
+  more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: C.barA, borderRadius: 20, padding: 4 },
   ribbon: { position: 'absolute', top: 0, alignSelf: 'center', zIndex: 2 },
-  done: { position: 'absolute', left: 8, top: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 30, backgroundColor: '#e3f1e7', borderWidth: 1.5, borderTopWidth: 0, borderColor: '#1b6e3c', borderBottomLeftRadius: 12, borderBottomRightRadius: 12 }, // tab hanging down from the top bar
-  hp: { position: 'absolute', left: 8, top: -32, width: 44, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1b6e3c', borderTopLeftRadius: 12, borderTopRightRadius: 12 }, // tab sticking up from the bar
+  done: { position: 'absolute', left: 8, top: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 30, backgroundColor: C.soft, borderWidth: 1.5, borderTopWidth: 0, borderColor: C.accent, borderBottomLeftRadius: 12, borderBottomRightRadius: 12 }, // tab hanging down from the top bar
+  hp: { position: 'absolute', left: 8, top: -32, width: 44, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bar, borderTopLeftRadius: 12, borderTopRightRadius: 12 }, // tab sticking up from the bar
   rc: { flexDirection: 'row-reverse', alignItems: 'center', width: 90 }, // reciter name, bottom-right corner: opens the picker
   pbtn: { paddingHorizontal: 9, paddingVertical: 5, marginTop: 0 },
   speed: { minWidth: 40, paddingVertical: 6 },
-  rcTxt: { color: '#fff', fontSize: 13, textAlign: 'right', flexShrink: 1 },
+  rcTxt: { color: C.on, fontSize: 13, textAlign: 'right', flexShrink: 1 },
   barBtn: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
-  bar: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 10, backgroundColor: '#1b6e3c' },
-  barTxt: { color: '#fff', fontSize: 14 },
-  player: { flexDirection: 'row-reverse', alignItems: 'center', padding: 8, backgroundColor: '#1b6e3c' },
-  btn: { backgroundColor: '#1b6e3c', borderRadius: 6, paddingVertical: 8, paddingHorizontal: 14, marginTop: 8, alignItems: 'center', borderWidth: 1, borderColor: '#e3f1e7' },
-  btn2: { backgroundColor: '#5f9a72' },
-  btnTxt: { color: '#fff', fontSize: 16 },
-  modal: { flex: 1, backgroundColor: '#fffdf7' },
-  title: { fontSize: 20, fontWeight: 'bold', color: '#0f4f2a', marginTop: 12, textAlign: 'right' },
-  sub: { fontSize: 16, color: '#1b6e3c', marginTop: 12, textAlign: 'right', fontWeight: 'bold' },
+  bar: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 10, backgroundColor: C.bar },
+  barTxt: { color: C.on, fontSize: 14 },
+  player: { flexDirection: 'row-reverse', alignItems: 'center', padding: 8, backgroundColor: C.bar },
+  btn: { backgroundColor: C.btn, borderRadius: 6, paddingVertical: 8, paddingHorizontal: 14, marginTop: 8, alignItems: 'center', borderWidth: 1, borderColor: C.soft },
+  btn2: { backgroundColor: C.btn2 },
+  btnTxt: { color: C.on, fontSize: 16 },
+  modal: { flex: 1, backgroundColor: C.bg },
+  title: { fontSize: 20, fontWeight: 'bold', color: C.title, marginTop: 12, textAlign: 'right' },
+  sub: { fontSize: 16, color: C.accent, marginTop: 12, textAlign: 'right', fontWeight: 'bold' },
   field: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
   step: { marginTop: 0, paddingHorizontal: 6, paddingVertical: 4 },
-  input: { borderWidth: 1, borderColor: '#7fb08f', borderRadius: 6, width: 64, padding: 6, textAlign: 'center', backgroundColor: '#fff', fontSize: 16 },
-  pickTxt: { fontSize: 17, color: '#0f4f2a', borderWidth: 1, borderColor: '#7fb08f', borderRadius: 6, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: '#fff', minWidth: 150, textAlign: 'center' },
-  dim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center' },
-  popup: { width: '80%', height: '70%', backgroundColor: '#fffdf7', borderRadius: 12, overflow: 'hidden' },
-  prow: { height: 52, justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: 16, borderBottomWidth: 1, borderColor: '#d6e8dc' },
-  row: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 14, borderBottomWidth: 1, borderColor: '#d6e8dc' },
-  rowTxt: { fontSize: 17, color: '#1d2b22' }, // system font: clear for names and lists
+  input: { borderWidth: 1, borderColor: C.line, borderRadius: 6, width: 64, padding: 6, textAlign: 'center', backgroundColor: C.field, color: C.text, fontSize: 16 },
+  pickTxt: { fontSize: 17, color: C.title, borderWidth: 1, borderColor: C.line, borderRadius: 6, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: C.field, color: C.text, minWidth: 150, textAlign: 'center' },
+  dim: { flex: 1, backgroundColor: C.dim, justifyContent: 'center', alignItems: 'center' },
+  popup: { width: '80%', height: '70%', backgroundColor: C.bg, borderRadius: 12, overflow: 'hidden' },
+  prow: { height: 52, justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: 16, borderBottomWidth: 1, borderColor: C.sep },
+  row: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 14, borderBottomWidth: 1, borderColor: C.sep },
+  rowTxt: { fontSize: 17, color: C.text }, // system font: clear for names and lists
 });
+
+// Reading colours. Neither theme uses pure black on pure white: light is a warm sepia page with near-black text,
+// dark follows Material's dark surface (#121212) with off-white text and desaturated greens.
+const THEMES = {
+  light: { bg: '#F4ECD8', text: '#212427', bar: '#2F5D45', btn: '#2F5D45', accent: '#2F5D45', title: '#234834', line: '#A3B79F', soft: '#E6E7CF', btn2: '#7A9A82', sep: '#DED6BE',
+    on: '#FFFFFF', onAccent: '#FFFFFF', field: '#FBF7EC', hl: '#CFE1E8', red: '#B3261E', redSoft: '#F3DDD3', barA: 'rgba(47,93,69,0.85)', dim: 'rgba(0,0,0,0.4)' },
+  dark: { bg: '#121212', text: '#E0E0E0', bar: '#1F3529', btn: '#2F5D45', accent: '#8FBF9F', title: '#A9D1B5', line: '#3E5446', soft: '#1B2620', btn2: '#2A3A31', sep: '#2A2A2A',
+    on: '#E0E0E0', onAccent: '#121212', field: '#1E1E1E', hl: '#264653', red: '#E5857D', redSoft: '#3A2422', barA: 'rgba(47,93,69,0.9)', dim: 'rgba(0,0,0,0.6)' },
+};
+let C = THEMES.light, st = makeStyles(C); // current theme; swapped by applyTheme() before the app renders
+const applyTheme = (name) => { const t = THEMES[name] || THEMES.light; if (t !== C) { C = t; st = makeStyles(C); } };
