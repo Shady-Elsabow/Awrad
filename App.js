@@ -194,7 +194,7 @@ function Page({ lines, n, width, height, fit, cur, onAyah, onShare, marked, onMa
   const a = ALL[START[n - 1]];
   return (
     <View style={[st.page, fit && st.pageFit, { width, height }]}>
-      <View style={[st.head, { marginHorizontal: fit ? 62 : 44 }]}>
+      <View style={[st.head, { marginLeft: fit ? 104 : 86, marginRight: fit ? 44 : 26 }]}>
         <Text style={st.headTxt}>{Q.surahs[a.s - 1][0]}</Text>
         <Text style={st.headTxt}>الجزء {ar(a.juz)}</Text>
       </View>
@@ -394,8 +394,8 @@ function App() {
           <MaterialIcons name={cfg.topBar === false ? 'keyboard-arrow-down' : 'keyboard-arrow-up'} size={24} color={C.on} />
         </Pressable>
         <Pressable style={[st.done, readToday && { backgroundColor: C.accent }]} onPress={onDone}>
-          <MaterialIcons name={readToday ? 'check-circle' : 'radio-button-unchecked'} size={18} color={readToday ? C.onAccent : C.accent} />
-          <Text style={{ color: readToday ? C.onAccent : C.accent, fontSize: 13, fontWeight: 'bold' }}>تم</Text>
+          <MaterialIcons name={readToday ? 'check-circle' : 'add-circle-outline'} size={15} color={readToday ? C.onAccent : C.accent} />
+          <Text style={{ color: readToday ? C.onAccent : C.accent, fontSize: 11, fontWeight: 'bold' }}>{ar((cfg.read?.[dayKey()] || []).length)} العداد اليومي</Text>
         </Pressable>
       </View>
       <FlatList ref={list} data={Q.pages} horizontal pagingEnabled inverted key={width + cfg.mode + cfg.theme} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
@@ -579,7 +579,7 @@ const makeStyles = (C) => StyleSheet.create({
   num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: C.accent, borderTopWidth: 1, borderColor: C.line },
   more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: C.barA, borderRadius: 20, padding: 4 },
   ribbon: { position: 'absolute', top: 0, alignSelf: 'center', zIndex: 2 },
-  done: { position: 'absolute', left: 8, top: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 30, backgroundColor: C.soft, borderWidth: 1.5, borderTopWidth: 0, borderColor: C.accent, borderBottomLeftRadius: 12, borderBottomRightRadius: 12 }, // tab hanging down from the top bar
+  done: { position: 'absolute', left: 8, top: 0, flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, height: 26, backgroundColor: C.soft, borderWidth: 1.5, borderTopWidth: 0, borderColor: C.accent, borderBottomLeftRadius: 12, borderBottomRightRadius: 12 }, // tab hanging down from the top bar
   topTab: { position: 'absolute', right: 8, top: 0, width: 44, height: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bar, borderBottomLeftRadius: 12, borderBottomRightRadius: 12 }, // stays when the top bar is hidden
   hp: { position: 'absolute', left: 8, top: -32, width: 44, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bar, borderTopLeftRadius: 12, borderTopRightRadius: 12 }, // tab sticking up from the bar
   rc: { flexDirection: 'row-reverse', alignItems: 'center', width: 90 }, // reciter name, bottom-right corner: opens the picker
