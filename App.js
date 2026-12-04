@@ -398,6 +398,7 @@ function App() {
             <Text style={{ color: readToday ? C.onAccent : C.accent, fontSize: 10, fontWeight: 'bold', lineHeight: 13 }}>{ar((cfg.read?.[dayKey()] || []).length)}</Text>
           </View>
           <Text style={{ color: readToday ? C.onAccent : C.accent, fontSize: 11, fontWeight: 'bold' }}>العداد اليومي</Text>
+          <MaterialIcons name="add-circle-outline" size={15} color={readToday ? C.onAccent : C.accent} />
         </Pressable>
       </View>
       <FlatList ref={list} data={Q.pages} horizontal pagingEnabled inverted key={width + cfg.mode + cfg.theme} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
