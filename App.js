@@ -184,7 +184,7 @@ function Page({ lines, n, width, height, fit, cur, onAyah, onShare, marked, onMa
   const a = ALL[START[n - 1]];
   return (
     <View style={[st.page, fit && st.pageFit, { width, height }]}>
-      <View style={st.head}>
+      <View style={[st.head, { marginHorizontal: fit ? 62 : 44 }]}>
         <Text style={st.headTxt}>{Q.surahs[a.s - 1][0]}</Text>
         <Text style={st.headTxt}>الجزء {ar(a.juz)}</Text>
       </View>
@@ -211,10 +211,10 @@ const Num = ({ label, v, set, max = 999, min = 1, step = 1 }) => (
 
 // First-launch tutorial (also reachable from the settings): [icon set, icon, title, text]
 const TUTORIAL = [
-  ['M', 'menu-book', 'مرحبًا بك في القرآن الكريم يوميًا', 'مصحف المدينة كاملًا ويعمل بدون إنترنت. اسحب لتقليب الصفحات، ومن «الفهرس» تنتقل إلى أي سورة. زر العين في الأعلى يبدّل بين «الصفحة كاملة» و«خط كبير».'],
+  ['M', 'menu-book', 'مرحبًا بك في القرآن الكريم يوميًا', 'مصحف المدينة كاملًا ويعمل بدون إنترنت. اسحب لتقليب الصفحات، ومن «الفهرس» تنتقل إلى أي سورة. زر العين في الأعلى يبدّل بين «الصفحة كاملة» و«خط كبير»، والسهم أعلى اليمين يخفي الشريط العلوي لتأخذ الصفحة الشاشة كلها.'],
   ['M', 'check-circle', 'زر «تم» والهدف اليومي', 'بعد أن تقرأ الصفحة اضغط زر «تم» الأخضر أعلى يسار الصفحة: تُحسب الصفحة من هدفك اليومي وتنتقل تلقائيًا إلى الصفحة التالية. حدّد هدفك (عدد الصفحات في اليوم) من «الإعدادات».'],
   ['C', 'palm-tree', 'المداومة', 'كل يوم تفتح فيه المصحف يُضاف إلى أيام المداومة المتواصلة. في «الإعدادات» ترى نسبة التزامك بهدفك في آخر ٧ أيام، ويمكنك إضافة ويدجت «المداومة» إلى الشاشة الرئيسية.'],
-  ['M', 'headset', 'الاستماع والحفظ', 'اضغط السماعة أسفل اليسار ليظهر شريط الصوت، ثم اضغط أي آية ليبدأ القارئ منها. من الشريط تختار القارئ، وتكرّر الآيات للحفظ، وتغيّر سرعة القراءة.'],
+  ['M', 'headset', 'الاستماع والحفظ', 'اضغط السماعة أسفل اليسار ليظهر شريط الصوت. اختر الآية بالضغط عليها ثم اضغط زر التشغيل. من الشريط تختار القارئ، وتكرّر الآيات للحفظ، وتغيّر سرعة القراءة. ويستمر الصوت حتى لو أخفيت الشريط.'],
   ['M', 'bookmark', 'أدوات أخرى', 'علامة الخيط أعلى الصفحة تحفظ مكانك. زر «التفسير» يعرض تفسير الصفحة. اضغط مطوّلًا على آية لنشرها. والتنبيهات اليومية تذكّرك بوردك، وتتحكم فيها من «الإعدادات».'],
 ];
 function Tutorial({ step, setStep, onDone }) {
@@ -257,6 +257,8 @@ function App() {
   const status = useAudioPlaylistStatus(pl);
   const cur = status.trackCount ? tracks.current[status.currentIndex]?.k : null;
   const barH = useRef(new Animated.Value(cfg.audio ? 60 : 0)).current;
+  const topH = useRef(new Animated.Value(cfg.topBar === false ? 0 : 44)).current; // top bar: hidden/shown by its tab
+  useEffect(() => { Animated.timing(topH, { toValue: cfg.topBar === false ? 0 : 44, duration: 300, useNativeDriver: false }).start(); }, [cfg.topBar]);
   useEffect(() => { Animated.timing(barH, { toValue: cfg.audio ? 60 : 0, duration: 300, useNativeDriver: false }).start(); }, [cfg.audio]);
   const update = (c) => setCfg((o) => { const n = { ...o, ...c }; saveSettings(n); return n; });
   // المداومة: opening the mushaf counts the day in the streak; every page opened counts toward the daily goal.
@@ -328,17 +330,21 @@ function App() {
     cont.current = { rep: Math.max(1, rep.ayah) };
     play(k, end, cont.current.rep, 1);
   });
-  const onAyah = (k) => { update({ last: k }); if (cfg.audio) playFrom(k); };
+  // Tapping an ayah selects it. It never starts audio: while the reciter is reading it moves him to that ayah,
+  // otherwise the loaded playlist is dropped so the play button starts from the selected ayah.
+  const onAyah = safe((k) => {
+    update({ last: k });
+    if (status.playing) playFrom(k);
+    else if (status.trackCount) { pl.pause(); pl.clear(); tracks.current = []; cont.current = null; }
+  });
+  const onPlay = safe(() => (status.playing ? pl.pause() : status.trackCount ? pl.play() : playFrom(ALL[cfg.last]?.page === page.current ? cfg.last : START[page.current])));
   const playRange = safe(() => {
     const from = indexOf(rep.fs, rep.fa), to = indexOf(rep.ts, rep.ta);
     if (from < 0 || to < from) return alert('نطاق الآيات غير صحيح');
     setModal(null); cont.current = null; play(from, to, Math.max(1, rep.ayah), Math.max(1, rep.range));
   });
   const setRate = (r) => { pl.playbackRate = r; update({ rate: r }); }; // playback speed, kept for the next playlists too
-  const toggleAudio = safe(() => {
-    if (cfg.audio) { pl.pause(); pl.clear(); tracks.current = []; cont.current = null; } // never deactivate lock screen: see player.js
-    update({ audio: !cfg.audio });
-  });
+  const toggleAudio = () => update({ audio: !cfg.audio }); // shows/hides the audio bar only; playback is not touched
   const skip = (d) => { // next/previous ayah; if it is not in the playlist, start playing from it
     const k = ((cur ?? START[page.current]) + d + ALL.length) % ALL.length;
     const i = tracks.current.findIndex((t, j) => t.k === k && (d > 0 ? j > status.currentIndex : j < status.currentIndex));
@@ -356,7 +362,7 @@ function App() {
   return (
     <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar barStyle={cfg.theme === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={C.bg} />
-      <View style={st.bar}>
+      <Animated.View style={{ height: topH, overflow: 'hidden' }}><View style={[st.bar, { height: 44, alignItems: 'center' }]}>
         <Pressable style={st.barBtn} onPress={() => setModal('index')}><MaterialIcons name="menu" size={22} color={C.on} /><Text style={st.barTxt}>الفهرس</Text></Pressable>
         <Pressable style={st.barBtn} onPress={() => setModal('tafsir')}><MaterialIcons name="menu-book" size={20} color={C.on} /><Text style={st.barTxt}>التفسير</Text></Pressable>
         <Pressable style={st.barBtn} onPress={() => update({ mode: cfg.mode === 'normal' ? 'comfort' : 'normal' })}>
@@ -364,8 +370,11 @@ function App() {
           <Text style={st.barTxt}>{cfg.mode === 'normal' ? 'خط كبير' : 'الصفحة كاملة'}</Text>
         </Pressable>
         <Pressable style={st.barBtn} onPress={() => setModal('settings')}><MaterialIcons name="settings" size={22} color={C.on} /><Text style={st.barTxt}>الإعدادات</Text></Pressable>
-      </View>
+      </View></Animated.View>
       <View style={{ zIndex: 3 }}>
+        <Pressable style={st.topTab} onPress={() => update({ topBar: cfg.topBar === false })}>
+          <MaterialIcons name={cfg.topBar === false ? 'keyboard-arrow-down' : 'keyboard-arrow-up'} size={24} color={C.on} />
+        </Pressable>
         <Pressable style={[st.done, readToday && { backgroundColor: C.accent }]} onPress={onDone}>
           <MaterialIcons name={readToday ? 'check-circle' : 'radio-button-unchecked'} size={18} color={readToday ? C.onAccent : C.accent} />
           <Text style={{ color: readToday ? C.onAccent : C.accent, fontSize: 13, fontWeight: 'bold' }}>تم</Text>
@@ -385,7 +394,7 @@ function App() {
         </Pressable>
         <View style={{ flex: 1, flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 }}><>
           <Ico n="skip-next" size={20} style={st.pbtn} on={() => skip(-1)} />
-          <Ico n={status.playing ? "pause" : "play-arrow"} size={20} style={st.pbtn} on={() => (status.playing ? pl.pause() : status.trackCount ? pl.play() : onAyah(ALL[cfg.last]?.page === page.current ? cfg.last : START[page.current]))} />
+          <Ico n={status.playing ? "pause" : "play-arrow"} size={20} style={st.pbtn} on={onPlay} />
           <Ico n="skip-previous" size={20} style={st.pbtn} on={() => skip(1)} />
           <Ico n="repeat" size={20} style={st.pbtn} on={() => setModal("repeat")} />
           <Pressable style={[st.btn, st.pbtn, st.speed]} onPress={safe(() => setRate(SPEEDS[(SPEEDS.indexOf(cfg.rate) + 1) % SPEEDS.length]))}>
@@ -393,7 +402,7 @@ function App() {
           </Pressable>
         </></View>
         </View></View>
-        <Pressable style={st.hp} onPress={toggleAudio}><MaterialIcons name={cfg.audio ? 'headset' : 'headset-off'} size={22} color={C.on} /></Pressable>
+        <Pressable style={st.hp} onPress={toggleAudio}><MaterialIcons name="headset" size={22} color={C.on} /></Pressable>
       </Animated.View>
 
       <Modal visible={modal === 'index'} onRequestClose={() => setModal(null)}>
@@ -538,8 +547,8 @@ const makeStyles = (C) => StyleSheet.create({
   page: { paddingHorizontal: 24, paddingVertical: 16 },
   pageFit: { paddingHorizontal: 6, paddingVertical: 4 },
   noLine: { borderTopWidth: 0, borderBottomWidth: 0 },
-  head: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', backgroundColor: C.soft, borderWidth: 1.5, borderColor: C.accent, borderRadius: 22, paddingHorizontal: 16, marginBottom: 6 }, // ornamental band like printed mushafs
-  headTxt: { fontFamily: F, fontSize: 16, color: C.title, paddingVertical: 3 },
+  head: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', backgroundColor: C.soft, borderWidth: 1.5, borderColor: C.accent, borderRadius: 14, paddingHorizontal: 12, marginBottom: 4 }, // small band between the two top tabs
+  headTxt: { fontFamily: F, fontSize: 12, lineHeight: 20, color: C.title },
   surah: { fontFamily: F, textAlign: 'center', color: C.title, backgroundColor: C.soft, borderWidth: 1.5, borderColor: C.accent, borderRadius: 22, marginVertical: 6, overflow: 'hidden' },
   qline: { fontFamily: 'Hafs', color: C.text, writingDirection: 'rtl' },
   flow: { fontSize: 24, lineHeight: 52, textAlign: 'right' },
@@ -548,6 +557,7 @@ const makeStyles = (C) => StyleSheet.create({
   more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: C.barA, borderRadius: 20, padding: 4 },
   ribbon: { position: 'absolute', top: 0, alignSelf: 'center', zIndex: 2 },
   done: { position: 'absolute', left: 8, top: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 30, backgroundColor: C.soft, borderWidth: 1.5, borderTopWidth: 0, borderColor: C.accent, borderBottomLeftRadius: 12, borderBottomRightRadius: 12 }, // tab hanging down from the top bar
+  topTab: { position: 'absolute', right: 8, top: 0, width: 44, height: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bar, borderBottomLeftRadius: 12, borderBottomRightRadius: 12 }, // stays when the top bar is hidden
   hp: { position: 'absolute', left: 8, top: -32, width: 44, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bar, borderTopLeftRadius: 12, borderTopRightRadius: 12 }, // tab sticking up from the bar
   rc: { flexDirection: 'row-reverse', alignItems: 'center', width: 90 }, // reciter name, bottom-right corner: opens the picker
   pbtn: { paddingHorizontal: 9, paddingVertical: 5, marginTop: 0 },
