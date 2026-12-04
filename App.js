@@ -43,13 +43,18 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare }) {
   const [box, setBox] = useState(null);
   const [ready, setReady] = useState(fontReady(n));
   const [failed, setFailed] = useState(false);
-  useEffect(() => { let live = true; if (!ready) loadPageFont(n).then(() => live && setReady(true)).catch((e) => { console.warn(e); if (live) setFailed(true); }); return () => { live = false; }; }, []);
+  useEffect(() => { // on failure: keep retrying every 3 s for as long as the page is shown
+    let live = true, t;
+    const go = () => loadPageFont(n).then(() => live && setReady(true)).catch((e) => { console.warn(e); if (live) { setFailed(true); t = setTimeout(go, 3000); } });
+    if (!ready) go();
+    return () => { live = false; clearTimeout(t); };
+  }, []);
   const first = n <= 2, top = ALL[START[n - 1]].s; // pages 1-2: short centered lines; top: the surah already named in the page header
   const widths = Q.w2[n - 1], avail = box ? box.w * 0.98 : 0;
   const fs = box ? Math.min(avail / median(widths), box.h / 15 / 1.6) : 0; // lines fill the width; a rare longer line shrinks a little
   return (
     <View style={{ flex: 1, justifyContent: first && ready ? 'center' : 'space-between' }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-      {!ready && <Text style={{ textAlign: 'center', fontSize: 12, color: failed ? C.red : C.btn2 }}>{failed ? 'تعذر تحميل خط المصحف لهذه الصفحة، تأكد من الاتصال بالإنترنت' : 'جاري تحميل خط الصفحة…'}</Text>}
+      {!ready && <Text style={{ textAlign: 'center', fontSize: 12, color: failed ? C.red : C.btn2 }}>{failed ? 'تعذر تحميل خط المصحف لهذه الصفحة، جاري إعادة المحاولة… تأكد من الاتصال بالإنترنت' : 'جاري تحميل خط الصفحة…'}</Text>}
       {!ready && <FlowText lines={flow} top={top} cur={cur} onAyah={onAyah} onShare={onShare} />}
       {ready && fs > 0 && lines.map((l, i) => {
         if (l === 'b') return <Text key={i} style={[st.qline, { fontSize: fs * 0.85, textAlign: 'center' }]}>{BASMALA}</Text>;
