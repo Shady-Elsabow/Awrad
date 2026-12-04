@@ -1,46 +1,41 @@
 # Builds quran.json:
-#  - text + 15-line Madina layout: KFGQPC Hafs (api.quran.com, mushaf=5) from data-raw/qpc (scripts/fetch-qpc.py)
-#  - surah names and juz: Tanzil (via api.alquran.cloud) in data-raw/q.json
-# Each page is a list of lines; a line is "h<surah>" (surah header), "b" (basmala) or [[ayahIndex, words], ...].
+#  - ayahs: [surah, ayah, page (0-based), juz] in mushaf order
+#  - pages: per page, for the large-text mode: "h<surah>" (surah header), "b" (basmala) or [[ayahIndex, text]] (KFGQPC Hafs text)
+#  - v2:    per page, the 15 lines of the Madina mushaf (1421H print) as QCF V2 glyph codes: "h<surah>", "b" or [[ayahIndex, codes], ...]
+#  - w2:    added by measure-lines.js
+# Sources: api.quran.com (data-raw/qpc: Hafs text, fetch-qpc.py; data-raw/v2: V2 glyphs with page and line of every word,
+# fetch-v2.py) and Tanzil via api.alquran.cloud (data-raw/q.json: surah names and juz).
+# Page breaks follow the V2 layout (56 ayahs sit on a neighbouring page compared with the 1405H print).
 import json, re
 tz = json.load(open('data-raw/q.json'))['data']['surahs']
 juz = {(s['number'], a['numberInSurah']): a['juz'] for s in tz for a in s['ayahs']}
-ayahs, slots = [], []  # slots: every (page, line) in order: None (header/basmala) or list of [k, text]
+hafs = {}
 for p in range(1, 605):
-    lines = {}
-    for v in json.load(open(f'data-raw/qpc/{p}.json')):
-        s, a = map(int, v['verse_key'].split(':'))
-        ayahs.append([s, a, p - 1, juz[(s, a)]])
+    for v in json.load(open(f'data-raw/qpc/{p}.json')): hafs[v['verse_key']] = ' '.join(w['text_qpc_hafs'] for w in v['words'])
+ayahs, lines = [], [dict() for _ in range(604)]
+for p in range(1, 605):
+    for v in json.load(open(f'data-raw/v2/{p}.json')):
+        s, a = map(int, v['verse_key'].split(':')); pgs = {w['page_number'] for w in v['words']}; assert len(pgs) == 1, v['verse_key']
+        pg = pgs.pop() - 1; k = len(ayahs); ayahs.append([s, a, pg, juz[(s, a)]])
         for w in v['words']:
-            segs = lines.setdefault(w['line_number'], [])
-            if segs and segs[-1][0] == len(ayahs) - 1: segs[-1][1] += ' ' + w['text_qpc_hafs']
-            else: segs.append([len(ayahs) - 1, w['text_qpc_hafs']])
-    slots += [(p, lines.get(l)) for l in range(1, 9 if p <= 2 else 16)]
-pages, run = [[] for _ in range(604)], []
+            segs = lines[pg].setdefault(w['line_number'], [])
+            if segs and segs[-1][0] == k: segs[-1][1] += ' ' + w['code_v2']
+            else: segs.append([k, w['code_v2']])
+assert len(ayahs) == 6236 and all(ayahs[i][2] <= ayahs[i + 1][2] for i in range(6235))
+slots = [(p, lines[p].get(l)) for p in range(604) for l in range(1, 9 if p < 2 else 16)]
+v2, run = [[] for _ in range(604)], []
 for i, (p, segs) in enumerate(slots):  # a run of empty lines before a surah start = header (+ basmala)
-    if segs is None: run.append(i); continue
-    s = ayahs[segs[0][0]][0]
-    for j, r in enumerate(run): slots[r] = (slots[r][0], f'h{s}' if j == 0 else 'b')
-    run = []
-for p, line in slots: pages[p - 1].append(line)
-clean = lambda t: re.sub('[\u064B-\u065F\u0670\u06D6-\u06ED]', '', t.replace('ا\u0653', 'آ')).replace('\u0671', 'ا').replace('\u0640', '')  # plain name, no tashkeel
-# Same layout with QCF V1 glyph codes (data-raw/v1, scripts/fetch-v1.py): each page is drawn with its own font assets/qcf/p<n>.ttf
-v1, slots, k = [[] for _ in range(604)], [], -1
-for p in range(1, 605):
-    lines = {}
-    for v in json.load(open(f'data-raw/v1/{p}.json')):
-        k += 1
-        for w in v['words']:
-            segs = lines.setdefault(w['line_number'], [])
-            if segs and segs[-1][0] == k: segs[-1][1] += ' ' + w['code_v1']
-            else: segs.append([k, w['code_v1']])
-    slots += [(p, lines.get(l)) for l in range(1, 9 if p <= 2 else 16)]
-run = []
-for i, (p, segs) in enumerate(slots):
     if segs is None: run.append(i); continue
     for j, r in enumerate(run): slots[r] = (slots[r][0], f'h{ayahs[segs[0][0]][0]}' if j == 0 else 'b')
     run = []
-for p, line in slots: v1[p - 1].append(line)
+assert not run
+for p, line in slots: v2[p].append(line)
+pages = [[] for _ in range(604)]
+for k, (s, a, pg, _) in enumerate(ayahs):
+    if a == 1: pages[pg] += [f'h{s}'] + (['b'] if s not in (1, 9) else [])
+    pages[pg].append([[k, hafs[f'{s}:{a}']]])
+clean = lambda t: re.sub('[ً-ٰٟۖ-ۭ]', '', t.replace('آ', 'آ')).replace('ٱ', 'ا').replace('ـ', '')  # plain name, no tashkeel
 surahs = [[clean(s['name']), next(x[2] + 1 for x in ayahs if x[0] == s['number'])] for s in tz]
-json.dump({'surahs': surahs, 'ayahs': ayahs, 'pages': pages, 'v1': v1}, open('quran.json', 'w'), ensure_ascii=False, separators=(',', ':'))
-print(len(ayahs), sum(len(p) for p in pages), [p for p in pages[75][-1:]], pages[76][0], pages[186][0])
+json.dump({'surahs': surahs, 'ayahs': ayahs, 'pages': pages, 'v2': v2}, open('quran.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+L = [l for p in v2 for l in p]
+print(len(ayahs), 'ayahs;', sum(1 for l in L if isinstance(l, str) and l[0] == 'h'), 'headers;', sum(1 for l in L if l == 'b'), 'basmalas;', min(len(p) for p in pages), 'min ayah items per page')

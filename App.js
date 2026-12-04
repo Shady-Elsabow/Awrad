@@ -5,9 +5,8 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import * as Font from 'expo-font';
 import Q from './quran.json';
-import QCF from './qcf-fonts';
+import { fontName, fontReady, loadPageFont, downloadAllFonts } from './mushaf-fonts';
 import { setReminders, DEFAULT_TIMES } from './reminders';
 import RECITERS from './reciters.json'; // from everyayah.com/data/recitations.js. Translation/dubbed recordings are parked in reciters-translations.json (removed for now, Dec 2026).
 import { ALL, indexOf, buildTracks, trackUri, startPlaylist, downloadAll, deleteDownload } from './player';
@@ -35,20 +34,27 @@ class Recover extends Component { // re-mounts the UI after a render error inste
 const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
 
 // Normal mode: the 15 lines of the Madina mushaf, each line stretched to the full width.
-function MushafLines({ n, cur, onAyah, onShare }) {
-  const lines = Q.v1[n - 1], name = 'p' + n; // glyph codes drawn with this page's own font
+const median = (xs) => { const v = xs.filter(Boolean).sort((p, q) => p - q); return v[v.length >> 1]; };
+// Full-page mode: the 15 lines of the Madina mushaf, drawn with the page's own font (downloaded on first use, then kept).
+// Until the font is there (or when it cannot be fetched) the page falls back to the large-text view.
+function MushafLines({ n, lines: flow, cur, onAyah, onShare }) {
+  const lines = Q.v2[n - 1], name = fontName(n);
   const [box, setBox] = useState(null);
-  const [ready, setReady] = useState(Font.isLoaded(name));
-  useEffect(() => { if (!ready) Font.loadAsync({ [name]: QCF[n - 1] }).then(() => setReady(true)).catch((e) => console.warn(e)); }, []);
+  const [ready, setReady] = useState(fontReady(n));
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { let live = true; if (!ready) loadPageFont(n).then(() => live && setReady(true)).catch((e) => { console.warn(e); if (live) setFailed(true); }); return () => { live = false; }; }, []);
   const first = n <= 2; // pages 1-2: short centered lines
-  const fs = box ? Math.min((box.w * 0.98) / Math.max(...Q.w1[n - 1]), box.h / 15 / 1.6) : 0; // lines fill the width
+  const widths = Q.w2[n - 1], avail = box ? box.w * 0.98 : 0;
+  const fs = box ? Math.min(avail / median(widths), box.h / 15 / 1.6) : 0; // lines fill the width; a rare longer line shrinks a little
   return (
-    <View style={{ flex: 1, justifyContent: first ? 'center' : 'space-between' }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+    <View style={{ flex: 1, justifyContent: first && ready ? 'center' : 'space-between' }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      {!ready && <Text style={{ textAlign: 'center', fontSize: 12, color: failed ? C.red : C.btn2 }}>{failed ? 'تعذر تحميل خط المصحف لهذه الصفحة، تأكد من الاتصال بالإنترنت' : 'جاري تحميل خط الصفحة…'}</Text>}
+      {!ready && <FlowText lines={flow} cur={cur} onAyah={onAyah} onShare={onShare} />}
       {ready && fs > 0 && lines.map((l, i) => {
         if (l === 'b') return <Text key={i} style={[st.qline, { fontSize: fs * 0.85, textAlign: 'center' }]}>{BASMALA}</Text>;
         if (typeof l === 'string') return <Text key={i} style={[st.surah, { fontSize: fs * 0.8, lineHeight: fs * 1.5 }]}>{Q.surahs[+l.slice(1) - 1][0]}</Text>;
         return (
-          <Text key={i} numberOfLines={1} style={{ fontFamily: name, fontSize: fs, lineHeight: fs * 1.6, textAlign: 'center', color: C.text, marginVertical: first ? fs * 0.3 : 0 }}>
+          <Text key={i} numberOfLines={1} style={{ fontFamily: name, fontSize: Math.min(fs, avail / widths[i]), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, marginVertical: first ? fs * 0.3 : 0 }}>
             {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{(j ? ' ' : '') + t}</Text>)}
           </Text>
         );
@@ -192,7 +198,7 @@ function Page({ lines, n, width, height, fit, cur, onAyah, onShare, marked, onMa
       <Pressable onPress={onMark} hitSlop={12} style={st.ribbon}>
         <MaterialIcons name={marked ? 'bookmark' : 'bookmark-border'} size={marked ? 40 : 26} color={marked ? C.red : C.line} />
       </Pressable>
-      {fit ? <MushafLines n={n} cur={cur} onAyah={onAyah} onShare={onShare} /> : <FlowText lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} />}
+      {fit ? <MushafLines n={n} lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} /> : <FlowText lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} />}
       <Text style={[st.num, fit && st.noLine]}>{ar(n)}</Text>
     </View>
   );
@@ -211,7 +217,7 @@ const Num = ({ label, v, set, max = 999, min = 1, step = 1 }) => (
 
 // First-launch tutorial (also reachable from the settings): [icon set, icon, title, text]
 const TUTORIAL = [
-  ['M', 'menu-book', 'مرحبًا بك في القرآن الكريم يوميًا', 'مصحف المدينة كاملًا ويعمل بدون إنترنت. اسحب لتقليب الصفحات، ومن «الفهرس» تنتقل إلى أي سورة. زر العين في الأعلى يبدّل بين «الصفحة كاملة» و«خط كبير»، والسهم أعلى اليمين يخفي الشريط العلوي لتأخذ الصفحة الشاشة كلها.'],
+  ['M', 'menu-book', 'مرحبًا بك في القرآن الكريم يوميًا', 'مصحف المدينة كاملًا. كل صفحة تُحمَّل عند فتحها أول مرة وتبقى محفوظة، ومن «الإعدادات» يمكنك تحميل المصحف كله ليعمل بدون إنترنت. اسحب لتقليب الصفحات، ومن «الفهرس» تنتقل إلى أي سورة. زر العين في الأعلى يبدّل بين «الصفحة كاملة» و«خط كبير»، والسهم أعلى اليمين يخفي الشريط العلوي لتأخذ الصفحة الشاشة كلها.'],
   ['M', 'check-circle', 'زر «تم» والهدف اليومي', 'بعد أن تقرأ الصفحة اضغط زر «تم» الأخضر أعلى يسار الصفحة: تُحسب الصفحة من هدفك اليومي وتنتقل تلقائيًا إلى الصفحة التالية. حدّد هدفك (عدد الصفحات في اليوم) من «الإعدادات».'],
   ['C', 'palm-tree', 'المداومة', 'كل يوم تفتح فيه المصحف يُضاف إلى أيام المداومة المتواصلة. في «الإعدادات» ترى نسبة التزامك بهدفك في آخر ٧ أيام، ويمكنك إضافة ويدجت «المداومة» إلى الشاشة الرئيسية.'],
   ['M', 'headset', 'الاستماع والحفظ', 'اضغط السماعة أسفل اليسار ليظهر شريط الصوت. اختر الآية بالضغط عليها ثم اضغط زر التشغيل. من الشريط تختار القارئ، وتكرّر الآيات للحفظ، وتغيّر سرعة القراءة. ويستمر الصوت حتى لو أخفيت الشريط.'],
@@ -246,6 +252,8 @@ function App() {
   const [listH, setListH] = useState(0);
   applyTheme(cfg.theme);
   const [tut, setTut] = useState(cfg.tutorial ? null : 0); // tutorial step; shown on the first launch
+  const [fdl, setFdl] = useState(null); // whole-mushaf font download progress 0..1
+  const fcancel = useRef(false);
   const [share, setShare] = useState(null); // { from, to }: ayah range being shared (long press on an ayah)
   const [pick, setPick] = useState(null); // 'fs' | 'ts': which surah the picker sets
   const cancel = useRef(false);
@@ -349,6 +357,12 @@ function App() {
     const k = ((cur ?? START[page.current]) + d + ALL.length) % ALL.length;
     const i = tracks.current.findIndex((t, j) => t.k === k && (d > 0 ? j > status.currentIndex : j < status.currentIndex));
     if (cur != null && i >= 0) pl.skipTo(i); else playFrom(k);
+  };
+  const downloadMushaf = async () => {
+    fcancel.current = false; setFdl(0);
+    try { if (await downloadAllFonts(setFdl, () => fcancel.current)) update({ mushafOffline: true }); }
+    catch { alert('فشل التحميل، تأكد من الاتصال بالإنترنت'); }
+    setFdl(null);
   };
   const download = async () => {
     cancel.current = false; setDl(0);
@@ -487,6 +501,11 @@ function App() {
             <Btn t="الصفحة كاملة" on={() => update({ mode: 'normal' })} style={[{ flex: 1 }, cfg.mode !== 'normal' && st.btn2]} />
             <Btn t="خط كبير" on={() => update({ mode: 'comfort' })} style={[{ flex: 1 }, cfg.mode !== 'comfort' && st.btn2]} />
           </View>
+          <Text style={st.sub}>المصحف بدون إنترنت</Text>
+          {cfg.mushafOffline ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ المصحف كاملًا محمّل على جهازك</Text>
+            : fdl == null ? <Btn t="تحميل المصحف كاملًا" on={downloadMushaf} />
+              : <Btn t={`جاري التحميل ${ar(Math.floor(fdl * 100))}٪ — إلغاء`} style={st.btn2} on={() => { fcancel.current = true; }} />}
+          <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>كل صفحة تفتحها تُحمَّل مرة واحدة وتبقى محفوظة على جهازك. هذا الزر يحمّل الصفحات كلها (نحو ٢١٠ ميجابايت) لتقرأ بدون إنترنت.</Text>
           <Text style={st.sub}>التفسير</Text>
           <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6 }}>
             {TAFSIRS.map(([id, name]) => <Btn key={id} t={name} on={() => update({ tafsir: id })} style={[{ marginTop: 0, paddingHorizontal: 10 }, cfg.tafsir !== id && st.btn2]} />)}
