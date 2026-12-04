@@ -9,7 +9,7 @@ import * as Font from 'expo-font';
 import Q from './quran.json';
 import QCF from './qcf-fonts';
 import { setReminders, DEFAULT_TIMES } from './reminders';
-import RECITERS from './reciters.json'; // from everyayah.com/data/recitations.js
+import RECITERS from './reciters.json'; // from everyayah.com/data/recitations.js. Translation/dubbed recordings are parked in reciters-translations.json (removed for now, Dec 2026).
 import { ALL, indexOf, buildTracks, startPlaylist, downloadAll, deleteDownload } from './player';
 import { loadSettings, saveSettings } from './settings';
 import { refreshWidget } from './widget';
@@ -215,7 +215,7 @@ function App() {
   const [loaded] = useFonts({ AmiriQuran_400Regular, Hafs: require('./assets/fonts/UthmanicHafs.ttf') });
   const { width } = useWindowDimensions();
   const [modal, setModal] = useState(null); // 'index' | 'settings' | 'repeat'
-  const [cfg, setCfg] = useState(() => ({ ...DEFAULT, ...loadSettings() }));
+  const [cfg, setCfg] = useState(() => { const c = { ...DEFAULT, ...loadSettings() }; return RECITERS.some((r) => r.subfolder === c.reciter) ? c : { ...c, reciter: DEFAULT.reciter }; });
   const [rep, setRep] = useState({ fs: 1, fa: 1, ts: 1, ta: 7, ayah: 1, range: 1 });
   const [dl, setDl] = useState(null); // download progress 0..1
   const [listH, setListH] = useState(0);

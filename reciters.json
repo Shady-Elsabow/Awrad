@@ -282,54 +282,6 @@
 "short": "ياسين الجزائري ورش"
 },
 {
-"subfolder": "translations/azerbaijani/balayev",
-"name": "ترجمة أذرية - بالاييف",
-"bitrate": "جودة ٦٤",
-"short": "ترجمة أذرية"
-},
-{
-"subfolder": "translations/urdu_shamshad_ali_khan_46kbps",
-"name": "ترجمة أردية - شمشاد علي خان",
-"bitrate": "جودة ٤٦",
-"short": "ترجمة أردية"
-},
-{
-"subfolder": "translations/urdu_farhat_hashmi",
-"name": "ترجمة أردية كلمة بكلمة - فرحت هاشمي",
-"bitrate": "جودة ٣٢",
-"short": "ترجمة أردية"
-},
-{
-"subfolder": "English/Sahih_Intnl_Ibrahim_Walk_192kbps",
-"name": "ترجمة إنجليزية (صحيح إنترناشونال) - إبراهيم والك",
-"bitrate": "جودة ١٩٢",
-"short": "ترجمة إنجليزية"
-},
-{
-"subfolder": "translations/besim_korkut_ajet_po_ajet",
-"name": "ترجمة بوسنية - بسيم كوركوت",
-"bitrate": "جودة ١٢٨",
-"short": "ترجمة بوسنية"
-},
-{
-"subfolder": "translations/Fooladvand_Hedayatfar_40Kbps",
-"name": "ترجمة فارسية (فولادوند) - هدايت فر",
-"bitrate": "جودة ٦٤",
-"short": "ترجمة فارسية"
-},
-{
-"subfolder": "translations/Makarem_Kabiri_16Kbps",
-"name": "ترجمة فارسية (مكارم) - كبيري",
-"bitrate": "جودة ٦٤",
-"short": "ترجمة فارسية"
-},
-{
-"subfolder": "MultiLanguage/Basfar_Walk_192kbps",
-"name": "عبد الله بصفر مع ترجمة إنجليزية",
-"bitrate": "جودة ١٩٢",
-"short": "بصفر + ترجمة"
-},
-{
 "subfolder": "Alafasy_64kbps",
 "name": "مشاري راشد العفاسي",
 "bitrate": "جودة ٦٤",
