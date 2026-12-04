@@ -222,7 +222,7 @@ const Num = ({ label, v, set, max = 999, min = 1, step = 1 }) => (
 // First-launch tutorial (also reachable from the settings): [icon set, icon, title, text]
 const TUTORIAL = [
   ['M', 'menu-book', 'مرحبًا بك في القرآن الكريم يوميًا', 'مصحف المدينة كاملًا. كل صفحة تُحمَّل عند فتحها أول مرة وتبقى محفوظة، ومن «الإعدادات» يمكنك تحميل المصحف كله ليعمل بدون إنترنت. اسحب لتقليب الصفحات، ومن «الفهرس» تنتقل إلى أي سورة. زر العين في الأعلى يبدّل بين «الصفحة كاملة» و«خط كبير»، والسهم أعلى اليمين يخفي الشريط العلوي لتأخذ الصفحة الشاشة كلها.'],
-  ['M', 'check-circle', 'زر «تم» والهدف اليومي', 'بعد أن تقرأ الصفحة اضغط زر «تم» الأخضر أعلى يسار الصفحة: تُحسب الصفحة من هدفك اليومي وتنتقل تلقائيًا إلى الصفحة التالية. حدّد هدفك (عدد الصفحات في اليوم) من «الإعدادات».'],
+  ['M', 'check-circle', 'زر «العداد اليومي» والهدف اليومي', 'بعد أن تقرأ الصفحة اضغط زر «العداد اليومي» أعلى يسار الصفحة: تُحسب الصفحة من هدفك اليومي. حدّد هدفك (عدد الصفحات في اليوم) من «الإعدادات».'],
   ['C', 'palm-tree', 'المداومة', 'كل يوم تفتح فيه المصحف يُضاف إلى أيام المداومة المتواصلة. في «الإعدادات» ترى نسبة التزامك بهدفك في آخر ٧ أيام، ويمكنك إضافة ويدجت «المداومة» إلى الشاشة الرئيسية.'],
   ['M', 'headset', 'الاستماع والحفظ', 'اضغط السماعة أسفل اليسار ليظهر شريط الصوت. اختر الآية بالضغط عليها ثم اضغط زر التشغيل. من الشريط تختار القارئ، وتكرّر الآيات للحفظ، وتغيّر سرعة القراءة. ويستمر الصوت حتى لو أخفيت الشريط.'],
   ['M', 'bookmark', 'أدوات أخرى', 'علامة الخيط أعلى الصفحة تحفظ مكانك. زر «التفسير» يعرض تفسير الصفحة. اضغط مطوّلًا على آية لنشرها. والتنبيهات اليومية تذكّرك بوردك، وتتحكم فيها من «الإعدادات».'],
@@ -290,12 +290,11 @@ function App() {
     const n = { ...o, read }; saveSettings(n); return n;
   });
   const readToday = (cfg.read?.[dayKey()] || []).includes(pg);
-  const onDone = safe(() => { // "تم": count the page, a light celebration buzz, then turn to the next page
+  const onDone = safe(() => { // "تم": count the page, a light celebration buzz
     const count = (cfg.read?.[dayKey()] || []).length;
     toggleRead(pg);
     if (readToday) return; // un-marking: nothing else
     Vibration.vibrate(count + 1 === cfg.goal ? [0, 40, 80, 40, 80, 90] : [0, 35, 70, 35]); // longer when the daily goal is reached
-    if (pg < Q.pages.length - 1) { const p = pg + 1; page.current = p; visit(p); list.current?.scrollToIndex({ index: p, animated: true }); }
   });
   useEffect(() => { visit(page.current); }, []);
   // Rebuilt on every app open: opening the mushaf counts as today's reading, so today's remaining reminders are dropped.
