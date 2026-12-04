@@ -7,6 +7,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Q from './quran.json';
 import { fontName, fontReady, loadPageFont, downloadAllFonts } from './mushaf-fonts';
+import { readCache, writeCache } from './cache';
 import { setReminders, DEFAULT_TIMES } from './reminders';
 import RECITERS from './reciters.json'; // from everyayah.com/data/recitations.js. Translation/dubbed recordings are parked in reciters-translations.json (removed for now, Dec 2026).
 import { ALL, indexOf, buildTracks, trackUri, startPlaylist, downloadAll, deleteDownload } from './player';
@@ -158,11 +159,14 @@ function Tafsir({ n, id, onClose }) {
         const M = require('./tafsir-muyassar.json'); let f = first; while (f > 0 && !M[f]) f--;
         return setRows(build((k) => (k === first ? M[f] : M[k])));
       }
+      const cached = readCache('tafsir', `${id}-${n}`); // every tafsir page the user opens is kept on the device
+      if (cached) return setRows(cached);
       const by = {};
       for (let pg = 1; pg; ) { const d = await tafsirApi(`${id}/by_page/${n}?per_page=50&page=${pg}`); d.tafsirs.forEach((t) => { by[t.verse_key] = stripHtml(t.text); }); pg = d.pagination?.next_page; }
       const key = (k) => `${ALL[k].s}:${ALL[k].a}`;
       if (!by[key(first)]) by[key(first)] = stripHtml((await tafsirApi(`${id}/by_ayah/${key(first)}`)).tafsir?.text);
-      if (live) setRows(build((k) => by[key(k)]));
+      const built = build((k) => by[key(k)]); writeCache('tafsir', `${id}-${n}`, built);
+      if (live) setRows(built);
     })().catch((e) => { console.warn(e); if (live) setErr(true); });
     return () => { live = false; };
   }, [n, id]);
@@ -510,7 +514,7 @@ function App() {
           <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6 }}>
             {TAFSIRS.map(([id, name]) => <Btn key={id} t={name} on={() => update({ tafsir: id })} style={[{ marginTop: 0, paddingHorizontal: 10 }, cfg.tafsir !== id && st.btn2]} />)}
           </View>
-          <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>الميسر يعمل بدون إنترنت، وباقي التفاسير تحتاج إنترنت</Text>
+          <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>الميسر يعمل بدون إنترنت. باقي التفاسير تُحمَّل من الإنترنت، وكل صفحة تفسير تفتحها تبقى محفوظة على جهازك.</Text>
           <Text style={st.sub}>تذكير القراءة</Text>
           <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>لو فتحت المصحف، باقي تنبيهات اليوم لا تُرسل</Text>
           <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
