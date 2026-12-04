@@ -1,5 +1,5 @@
 import { Component, useEffect, useRef, useState } from 'react';
-import { Animated, FlatList, Modal, Pressable, ScrollView, Share, StatusBar, Text, TextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
+import { ActivityIndicator, Animated, FlatList, Modal, Pressable, ScrollView, Share, StatusBar, Text, TextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
@@ -329,11 +329,26 @@ function App() {
     pl.updateLockScreenMetadata({ title: `${Q.surahs[s - 1][0]} - آية ${ar(a)}`, artist: reciterOf(cfg.reciter).name });
   }), [cur]);
 
-  const stop = () => { pl.pause(); pl.clear(); tracks.current = []; cont.current = null; };
+  // Feedback while audio is on its way: want = the user asked for audio; wait: 0 nothing to show, 1 loading (spinner on
+  // the play button), 2 still no sound after 10 s (message + retry above the bar).
+  const [want, setWant] = useState(false);
+  const [wait, setWait] = useState(0);
+  const [moving, setMoving] = useState(false); // the playback position changed in the last 1.5 s
+  useEffect(() => { if (!status.currentTime) return; setMoving(true); const t = setTimeout(() => setMoving(false), 1500); return () => clearTimeout(t); }, [status.currentTime]);
+  const going = status.playing && (moving || (status.isLoaded && !status.isBuffering)); // sound is really coming out
+  const loading = want && status.trackCount > 0 && !going && (status.isBuffering || !status.isLoaded);
+  useEffect(() => { if (!want || going) setWait(0); }, [want, going]);
+  useEffect(() => { // short gaps between ayahs show nothing: the spinner comes after 0.5 s (at once on pressing play)
+    if (!want || going || !(loading || wait)) return;
+    const a = setTimeout(() => setWait((w) => w || 1), 500), b = setTimeout(() => setWait(2), 10000);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [want, going, loading, wait]);
+  const ask = () => { setWant(true); setWait(1); };
+  const stop = () => { pl.pause(); pl.clear(); tracks.current = []; cont.current = null; setWant(false); };
   const start = (t) => { // load and play the tracks t
     clearTimeout(timer.current);
     if (!t.length) { stop(); return alert('هذه السورة غير متوفرة بصوت هذا القارئ'); }
-    tracks.current = t; segR.current = 0; setSeg(0); hold.current = Infinity;
+    tracks.current = t; segR.current = 0; setSeg(0); hold.current = Infinity; ask();
     startPlaylist(pl, t, Q.surahs[ALL[t[0].k].s - 1][0]).then(() => { pl.playbackRate = cfg.rate; }).catch((e) => console.warn(e)).finally(() => { hold.current = Date.now() + 400; });
   };
   const play = (from, to, ayahRep, rangeRep) => start(toTracks(cfg.reciter, buildSteps(from, to, ayahRep, rangeRep)));
@@ -356,9 +371,9 @@ function App() {
     playFrom(n);
   };
 
-  useEffect(safe(() => { // ayah files: when the last ayah of the surah finishes, play the next surah
+  useEffect(safe(() => { // ayah files: when the last ayah finishes, play the next surah (a repeat range just ends)
     const last = tracks.current.length - 1;
-    if (!timed && cont.current && status.didJustFinish && status.currentIndex === last) next(tracks.current[last].k);
+    if (!timed && status.didJustFinish && status.currentIndex === last) cont.current ? next(tracks.current[last].k) : stop();
   }), [status.didJustFinish]);
 
   useEffect(safe(() => { // surah files: at the end of the step's part of the file, go on to the next step
@@ -394,7 +409,15 @@ function App() {
     if (status.playing) playFrom(k);
     else if (status.trackCount) stop();
   });
-  const onPlay = safe(() => (status.playing ? pl.pause() : status.trackCount ? pl.play() : playFrom(ALL[cfg.last]?.page === page.current ? cfg.last : START[page.current])));
+  const reload = () => { // load again from the step being read (retry after the audio failed to come)
+    const t = tracks.current.slice(pos).filter((x) => !x.b);
+    if (t.length) start(toTracks(cfg.reciter, t)); else playFrom(cfg.last ?? START[page.current]);
+  };
+  const onPlay = safe(() => {
+    if (wait === 2) return reload();
+    if (status.playing || wait) { pl.pause(); return setWant(false); } // also cancels a loading that takes too long
+    if (status.trackCount) { pl.play(); ask(); } else playFrom(ALL[cfg.last]?.page === page.current ? cfg.last : START[page.current]);
+  });
   const playRange = safe(() => {
     const from = indexOf(rep.fs, rep.fa), to = indexOf(rep.ts, rep.ta);
     if (from < 0 || to < from) return alert('نطاق الآيات غير صحيح');
@@ -460,7 +483,8 @@ function App() {
         </Pressable>
         <View style={{ flex: 1, flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 }}><>
           <Ico n="skip-next" size={20} style={st.pbtn} on={() => skip(-1)} />
-          <Ico n={status.playing ? "pause" : "play-arrow"} size={20} style={st.pbtn} on={onPlay} />
+          {wait === 1 ? <Pressable style={[st.btn, st.pbtn]} onPress={onPlay}><ActivityIndicator size="small" color={C.on} /></Pressable>
+            : <Ico n={status.playing ? "pause" : "play-arrow"} size={20} style={st.pbtn} on={onPlay} />}
           <Ico n="skip-previous" size={20} style={st.pbtn} on={() => skip(1)} />
           <Ico n="repeat" size={20} style={st.pbtn} on={() => setModal("repeat")} />
           <Pressable style={[st.btn, st.pbtn, st.speed]} onPress={safe(() => setRate(SPEEDS[(SPEEDS.indexOf(cfg.rate) + 1) % SPEEDS.length]))}>
@@ -469,6 +493,10 @@ function App() {
         </></View>
         </View></View>
         <Pressable style={st.hp} onPress={toggleAudio}><MaterialIcons name="headset" size={22} color={C.on} /></Pressable>
+        {wait === 2 && <View style={st.aerr}>
+          <Text style={{ flex: 1, color: C.red, fontSize: 12, textAlign: 'right' }}>تعذر تشغيل الصوت، تأكد من الاتصال بالإنترنت</Text>
+          <Pressable onPress={safe(reload)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, backgroundColor: C.accent }}><Text style={{ color: C.onAccent, fontSize: 12, fontWeight: 'bold' }}>إعادة المحاولة</Text></Pressable>
+        </View>}
       </Animated.View>
 
       <Modal visible={modal === 'index'} onRequestClose={() => setModal(null)}>
@@ -633,6 +661,7 @@ const makeStyles = (C) => StyleSheet.create({
   ribbon: { position: 'absolute', top: 0, alignSelf: 'center', zIndex: 2 },
   done: { position: 'absolute', left: 8, top: 0, flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 5, height: 24, backgroundColor: C.soft, borderWidth: 1.5, borderTopWidth: 0, borderColor: C.accent, borderBottomLeftRadius: 12, borderBottomRightRadius: 12 }, // tab hanging down from the top bar
   topTab: { position: 'absolute', right: 8, top: 0, width: 44, height: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bar, borderBottomLeftRadius: 12, borderBottomRightRadius: 12 }, // stays when the top bar is hidden
+  aerr: { position: 'absolute', left: 60, right: 8, top: -44, minHeight: 38, flexDirection: 'row-reverse', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, borderWidth: 1, borderColor: C.red, backgroundColor: C.redSoft }, // "audio failed" note above the audio bar
   hp: { position: 'absolute', left: 8, top: -32, width: 44, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bar, borderTopLeftRadius: 12, borderTopRightRadius: 12 }, // tab sticking up from the bar
   rc: { flexDirection: 'row-reverse', alignItems: 'center', width: 90 }, // reciter name, bottom-right corner: opens the picker
   pbtn: { paddingHorizontal: 9, paddingVertical: 5, marginTop: 0 },
