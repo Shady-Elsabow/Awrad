@@ -1,5 +1,5 @@
 import { Component, useEffect, useRef, useState } from 'react';
-import { Animated, FlatList, Modal, Pressable, ScrollView, Share, Text, TextInput, View, useWindowDimensions, StyleSheet } from 'react-native';
+import { Animated, FlatList, Modal, Pressable, ScrollView, Share, Text, TextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
@@ -249,6 +249,13 @@ function App() {
     const n = { ...o, read }; saveSettings(n); return n;
   });
   const readToday = (cfg.read?.[dayKey()] || []).includes(pg);
+  const onDone = safe(() => { // "تم": count the page, a light celebration buzz, then turn to the next page
+    const count = (cfg.read?.[dayKey()] || []).length;
+    toggleRead(pg);
+    if (readToday) return; // un-marking: nothing else
+    Vibration.vibrate(count + 1 === cfg.goal ? [0, 40, 80, 40, 80, 90] : [0, 35, 70, 35]); // longer when the daily goal is reached
+    if (pg < Q.pages.length - 1) { const p = pg + 1; page.current = p; visit(p); list.current?.scrollToIndex({ index: p, animated: true }); }
+  });
   useEffect(() => { visit(page.current); }, []);
   // Rebuilt on every app open: opening the mushaf counts as today's reading, so today's remaining reminders are dropped.
   useEffect(() => { const t = setTimeout(() => setReminders(cfg.reminders, cfg.times).catch((e) => console.warn(e)), 800); return () => clearTimeout(t); }, [cfg.reminders, cfg.times]);
@@ -328,7 +335,7 @@ function App() {
         <Pressable style={st.barBtn} onPress={() => setModal('settings')}><MaterialIcons name="settings" size={22} color="#fff" /><Text style={st.barTxt}>الإعدادات</Text></Pressable>
       </View>
       <View style={{ zIndex: 3 }}>
-        <Pressable style={[st.done, readToday && { backgroundColor: '#1b6e3c' }]} onPress={() => toggleRead(pg)}>
+        <Pressable style={[st.done, readToday && { backgroundColor: '#1b6e3c' }]} onPress={onDone}>
           <MaterialIcons name={readToday ? 'check-circle' : 'radio-button-unchecked'} size={18} color={readToday ? '#fff' : '#1b6e3c'} />
           <Text style={{ color: readToday ? '#fff' : '#1b6e3c', fontSize: 13, fontWeight: 'bold' }}>تم</Text>
         </Pressable>
