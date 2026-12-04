@@ -11,7 +11,7 @@ import { readCache, writeCache } from './cache';
 import { setReminders, DEFAULT_TIMES } from './reminders';
 import RECITERS from './reciters.json'; // from everyayah.com/data/recitations.js. Translation/dubbed recordings are parked in reciters-translations.json (removed for now, Dec 2026).
 import { searchReciters } from './search';
-import { ALL, indexOf, buildTracks, trackUri, startPlaylist, downloadAll, deleteDownload } from './player';
+import { ALL, indexOf, buildSteps, toTracks, hasSurah, startPlaylist, downloadAll, deleteDownload } from './player';
 import { loadSettings, saveSettings } from './settings';
 import { refreshWidget } from './widget';
 
@@ -277,7 +277,12 @@ function App() {
   const page = useRef(cfg.last != null ? ALL[cfg.last]?.page ?? 0 : 0); // opens on the last ayah
   const pl = useAudioPlaylist();
   const status = useAudioPlaylistStatus(pl);
-  const cur = status.trackCount ? tracks.current[status.currentIndex]?.k : null;
+  // Surah-file reciters (see player.js): the playlist holds whole surahs, so the step being read (seg) is tracked here.
+  const [seg, setSeg] = useState(0);
+  const segR = useRef(0), hold = useRef(0), timer = useRef(); // hold: status updates are ignored until a seek has settled
+  const timed = tracks.current[0]?.t1 != null;
+  const pos = timed ? seg : status.currentIndex; // index of the step being read in tracks.current
+  const cur = status.trackCount ? tracks.current[pos]?.k : null;
   const barH = useRef(new Animated.Value(cfg.audio ? 60 : 0)).current;
   const topH = useRef(new Animated.Value(cfg.topBar === false ? 0 : 44)).current; // top bar: hidden/shown by its tab
   useEffect(() => { Animated.timing(topH, { toValue: cfg.topBar === false ? 0 : 44, duration: 300, useNativeDriver: false }).start(); }, [cfg.topBar]);
@@ -324,39 +329,70 @@ function App() {
     pl.updateLockScreenMetadata({ title: `${Q.surahs[s - 1][0]} - آية ${ar(a)}`, artist: reciterOf(cfg.reciter).name });
   }), [cur]);
 
-  useEffect(safe(() => { // when the last ayah of the surah finishes, play the next surah (after An-Nas: Al-Fatiha)
-    const last = tracks.current.length - 1;
-    if (cont.current && status.didJustFinish && status.currentIndex === last)
-      playFrom((surahEnd(tracks.current[last].k) + 1) % ALL.length);
-  }), [status.didJustFinish]);
-
-  useEffect(safe(() => { // reciter changed while a playlist is loaded: restart the current ayah right away in the new voice
-    const t = tracks.current.slice(status.currentIndex);
-    if (!status.trackCount || !t.length) return;
-    tracks.current = t.map((x) => ({ ...x, uri: trackUri(cfg.reciter, x.s, x.a) }));
-    startPlaylist(pl, tracks.current, Q.surahs[ALL[t[0].k].s - 1][0]).then(() => { pl.playbackRate = cfg.rate; }).catch((e) => console.warn(e));
-  }), [cfg.reciter]);
-
-  if (!loaded) return null;
-  const go = safe((p) => { setModal(null); page.current = p - 1; visit(p - 1); list.current.scrollToIndex({ index: p - 1, animated: false }); });
-  const play = (from, to, ayahRep, rangeRep) => {
-    tracks.current = buildTracks(cfg.reciter, from, to, ayahRep, rangeRep);
-    const { s } = ALL[from];
-    startPlaylist(pl, tracks.current, Q.surahs[s - 1][0]).then(() => { pl.playbackRate = cfg.rate; }).catch((e) => console.warn(e));
+  const stop = () => { pl.pause(); pl.clear(); tracks.current = []; cont.current = null; };
+  const start = (t) => { // load and play the tracks t
+    clearTimeout(timer.current);
+    if (!t.length) { stop(); return alert('هذه السورة غير متوفرة بصوت هذا القارئ'); }
+    tracks.current = t; segR.current = 0; setSeg(0); hold.current = Infinity;
+    startPlaylist(pl, t, Q.surahs[ALL[t[0].k].s - 1][0]).then(() => { pl.playbackRate = cfg.rate; }).catch((e) => console.warn(e)).finally(() => { hold.current = Date.now() + 400; });
   };
-  const playFrom = safe((k) => { // from ayah k to the end of its surah; the effect above moves to the next surah
+  const play = (from, to, ayahRep, rangeRep) => start(toTracks(cfg.reciter, buildSteps(from, to, ayahRep, rangeRep)));
+  const playFrom = safe((k) => { // from ayah k to the end of its surah; the effects below move to the next surah
     const { s, a } = ALL[k];
     const end = surahEnd(k);
     setRep((r) => ({ ...r, fs: s, fa: a, ts: s, ta: ALL[end].a }));
     cont.current = { rep: Math.max(1, rep.ayah) };
     play(k, end, cont.current.rep, 1);
   });
+  const jump = (i) => { // surah files: move to step i by seeking
+    const t = tracks.current[i];
+    hold.current = Infinity; segR.current = i; setSeg(i);
+    if (pl.currentIndex !== t.f) pl.skipTo(t.f);
+    pl.seekTo(t.t0 / 1000).catch(() => {}).then(() => { hold.current = Date.now() + 400; });
+  };
+  const next = (k) => { // continuous reading: the surah after ayah k's (after An-Nas: Al-Fatiha), skipping surahs this reciter lacks
+    let n = (surahEnd(k) + 1) % ALL.length;
+    while (!hasSurah(cfg.reciter, ALL[n].s)) n = (surahEnd(n) + 1) % ALL.length;
+    playFrom(n);
+  };
+
+  useEffect(safe(() => { // ayah files: when the last ayah of the surah finishes, play the next surah
+    const last = tracks.current.length - 1;
+    if (!timed && cont.current && status.didJustFinish && status.currentIndex === last) next(tracks.current[last].k);
+  }), [status.didJustFinish]);
+
+  useEffect(safe(() => { // surah files: at the end of the step's part of the file, go on to the next step
+    clearTimeout(timer.current);
+    const tr = tracks.current[seg];
+    if (!timed || !tr || !status.trackCount || Date.now() < hold.current) return;
+    if (status.currentIndex !== tr.f) { // the player moved to another surah by itself (end of the file, lock-screen buttons): follow it
+      const i = tracks.current.findIndex((t) => t.f === status.currentIndex);
+      return i < 0 ? undefined : jump(i);
+    }
+    const left = status.didJustFinish ? 0 : tr.t1 - status.currentTime * 1000;
+    if (left > 700 || !(status.playing || status.didJustFinish)) return;
+    timer.current = setTimeout(safe(() => { // status arrives every 500 ms; the timer makes the step change on time
+      if (segR.current !== seg) return;
+      const nx = tracks.current[seg + 1];
+      if (!nx) return cont.current ? next(tr.k) : stop();
+      if (nx.f === tr.f && nx.t0 === tr.t1) { segR.current = seg + 1; setSeg(seg + 1); } // the next ayah follows in the file: just keep playing
+      else { jump(seg + 1); pl.play(); }
+    }), Math.max(0, left) / cfg.rate);
+  }), [status.currentTime, status.currentIndex, status.didJustFinish, status.playing, seg]);
+
+  useEffect(safe(() => { // reciter changed while a playlist is loaded: restart the current ayah right away in the new voice
+    const t = tracks.current.slice(pos).filter((x) => !x.b);
+    if (status.trackCount && t.length) start(toTracks(cfg.reciter, t));
+  }), [cfg.reciter]);
+
+  if (!loaded) return null;
+  const go = safe((p) => { setModal(null); page.current = p - 1; visit(p - 1); list.current.scrollToIndex({ index: p - 1, animated: false }); });
   // Tapping an ayah selects it. It never starts audio: while the reciter is reading it moves him to that ayah,
   // otherwise the loaded playlist is dropped so the play button starts from the selected ayah.
   const onAyah = safe((k) => {
     update({ last: k });
     if (status.playing) playFrom(k);
-    else if (status.trackCount) { pl.pause(); pl.clear(); tracks.current = []; cont.current = null; }
+    else if (status.trackCount) stop();
   });
   const onPlay = safe(() => (status.playing ? pl.pause() : status.trackCount ? pl.play() : playFrom(ALL[cfg.last]?.page === page.current ? cfg.last : START[page.current])));
   const playRange = safe(() => {
@@ -368,8 +404,8 @@ function App() {
   const toggleAudio = () => update({ audio: !cfg.audio }); // shows/hides the audio bar only; playback is not touched
   const skip = (d) => { // next/previous ayah; if it is not in the playlist, start playing from it
     const k = ((cur ?? START[page.current]) + d + ALL.length) % ALL.length;
-    const i = tracks.current.findIndex((t, j) => t.k === k && (d > 0 ? j > status.currentIndex : j < status.currentIndex));
-    if (cur != null && i >= 0) pl.skipTo(i); else playFrom(k);
+    const i = tracks.current.findIndex((t, j) => t.k === k && (d > 0 ? j > pos : j < pos));
+    if (cur == null || i < 0) playFrom(k); else if (timed) jump(i); else pl.skipTo(i);
   };
   const downloadMushaf = async () => {
     fcancel.current = false; setFdl(0);

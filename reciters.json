@@ -24,6 +24,13 @@
 "short": "العجمي"
 },
 {
+"subfolder": "ahmad-humaid",
+"name": "أحمد طالب بن حميد",
+"bitrate": "جودة ١٢٨",
+"short": "أحمد طالب",
+"url": "https://cdn.mp3quran.net/audio/ahmad-humaid/r1/"
+},
+{
 "subfolder": "Ahmed_Neana_128kbps",
 "name": "أحمد نعينع",
 "bitrate": "جودة ١٢٨",
@@ -112,6 +119,13 @@
 "name": "عبد الرحمن بن عبد العزيز السديس",
 "bitrate": "جودة ٦٤",
 "short": "السديس"
+},
+{
+"subfolder": "abdulaziz-ahmad",
+"name": "عبد العزيز الأحمد",
+"bitrate": "جودة ١٩٢",
+"short": "الأحمد",
+"url": "https://cdn.mp3quran.net/audio/abdulaziz-ahmad/r1/"
 },
 {
 "subfolder": "Abdullah_Matroud_128kbps",
