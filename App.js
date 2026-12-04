@@ -394,8 +394,10 @@ function App() {
           <MaterialIcons name={cfg.topBar === false ? 'keyboard-arrow-down' : 'keyboard-arrow-up'} size={24} color={C.on} />
         </Pressable>
         <Pressable style={[st.done, readToday && { backgroundColor: C.accent }]} onPress={onDone}>
-          <MaterialIcons name={readToday ? 'check-circle' : 'add-circle-outline'} size={15} color={readToday ? C.onAccent : C.accent} />
-          <Text style={{ color: readToday ? C.onAccent : C.accent, fontSize: 11, fontWeight: 'bold' }}>{ar((cfg.read?.[dayKey()] || []).length)} العداد اليومي</Text>
+          <View style={{ minWidth: 17, height: 17, borderRadius: 9, borderWidth: 1.5, borderColor: readToday ? C.onAccent : C.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
+            <Text style={{ color: readToday ? C.onAccent : C.accent, fontSize: 10, fontWeight: 'bold', lineHeight: 13 }}>{ar((cfg.read?.[dayKey()] || []).length)}</Text>
+          </View>
+          <Text style={{ color: readToday ? C.onAccent : C.accent, fontSize: 11, fontWeight: 'bold' }}>العداد اليومي</Text>
         </Pressable>
       </View>
       <FlatList ref={list} data={Q.pages} horizontal pagingEnabled inverted key={width + cfg.mode + cfg.theme} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
