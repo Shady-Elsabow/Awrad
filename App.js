@@ -44,16 +44,16 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare }) {
   const [ready, setReady] = useState(fontReady(n));
   const [failed, setFailed] = useState(false);
   useEffect(() => { let live = true; if (!ready) loadPageFont(n).then(() => live && setReady(true)).catch((e) => { console.warn(e); if (live) setFailed(true); }); return () => { live = false; }; }, []);
-  const first = n <= 2; // pages 1-2: short centered lines
+  const first = n <= 2, top = ALL[START[n - 1]].s; // pages 1-2: short centered lines; top: the surah already named in the page header
   const widths = Q.w2[n - 1], avail = box ? box.w * 0.98 : 0;
   const fs = box ? Math.min(avail / median(widths), box.h / 15 / 1.6) : 0; // lines fill the width; a rare longer line shrinks a little
   return (
     <View style={{ flex: 1, justifyContent: first && ready ? 'center' : 'space-between' }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       {!ready && <Text style={{ textAlign: 'center', fontSize: 12, color: failed ? C.red : C.btn2 }}>{failed ? 'تعذر تحميل خط المصحف لهذه الصفحة، تأكد من الاتصال بالإنترنت' : 'جاري تحميل خط الصفحة…'}</Text>}
-      {!ready && <FlowText lines={flow} cur={cur} onAyah={onAyah} onShare={onShare} />}
+      {!ready && <FlowText lines={flow} top={top} cur={cur} onAyah={onAyah} onShare={onShare} />}
       {ready && fs > 0 && lines.map((l, i) => {
         if (l === 'b') return <Text key={i} style={[st.qline, { fontSize: fs * 0.85, textAlign: 'center' }]}>{BASMALA}</Text>;
-        if (typeof l === 'string') return <Text key={i} style={[st.surah, { fontSize: fs * 0.8, lineHeight: fs * 1.5 }]}>{Q.surahs[+l.slice(1) - 1][0]}</Text>;
+        if (typeof l === 'string') return +l.slice(1) === top ? null : <Text key={i} style={[st.surah, { fontSize: fs * 0.7, lineHeight: fs * 1.5 }]}>{Q.surahs[+l.slice(1) - 1][0]}</Text>;
         return (
           <Text key={i} numberOfLines={1} style={{ fontFamily: name, fontSize: Math.min(fs, avail / widths[i]), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, marginVertical: first ? fs * 0.3 : 0 }}>
             {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{(j ? ' ' : '') + t}</Text>)}
@@ -65,7 +65,7 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare }) {
 }
 
 // Comfort mode: large text flowing ayah after ayah, with scrolling.
-function FlowText({ lines, cur, onAyah, onShare }) {
+function FlowText({ lines, top, cur, onAyah, onShare }) {
   const sv = useRef(), lay = useRef({}), view = useRef({ y: 0, h: 0, c: 0 });
   const [more, setMore] = useState(false); // more text below: show the scroll-down hint
   const [measured, setMeasured] = useState(0);
@@ -94,7 +94,7 @@ function FlowText({ lines, cur, onAyah, onShare }) {
         onContentSizeChange={(w, h) => { view.current.c = h; check(); }}>
         {groups.map((g, i) => (
           <View key={i} onLayout={(e) => { lay.current[i] = { ...lay.current[i], gy: e.nativeEvent.layout.y }; setMeasured((n) => n + 1); }}>
-            {g.s && <Text style={[st.surah, { fontSize: 22 }]}>{Q.surahs[g.s - 1][0]}</Text>}
+            {g.s && g.s !== top && <Text style={[st.surah, { fontSize: 16 }]}>{Q.surahs[g.s - 1][0]}</Text>}
             {g.s && g.s !== 1 && g.s !== 9 && <Text style={[st.qline, st.flow, { textAlign: 'center' }]}>{BASMALA}</Text>}
             <Text style={[st.qline, st.flow]} onLayout={(e) => { lay.current[i] = { ...lay.current[i], ty: e.nativeEvent.layout.y, th: e.nativeEvent.layout.height }; setMeasured((n) => n + 1); }}>
               {g.items.map(({ k, t }) => <Text key={k} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{t.replace(/ (\S+)$/, '\u00A0$1') + ' '}</Text>)}
@@ -202,7 +202,7 @@ function Page({ lines, n, width, height, fit, cur, onAyah, onShare, marked, onMa
       <Pressable onPress={onMark} hitSlop={12} style={st.ribbon}>
         <MaterialIcons name={marked ? 'bookmark' : 'bookmark-border'} size={marked ? 40 : 26} color={marked ? C.red : C.line} />
       </Pressable>
-      {fit ? <MushafLines n={n} lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} /> : <FlowText lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} />}
+      {fit ? <MushafLines n={n} lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} /> : <FlowText lines={lines} top={a.s} cur={cur} onAyah={onAyah} onShare={onShare} />}
       <Text style={[st.num, fit && st.noLine]}>{ar(n)}</Text>
     </View>
   );
@@ -570,9 +570,9 @@ const makeStyles = (C) => StyleSheet.create({
   page: { paddingHorizontal: 24, paddingVertical: 16 },
   pageFit: { paddingHorizontal: 6, paddingVertical: 4 },
   noLine: { borderTopWidth: 0, borderBottomWidth: 0 },
-  head: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', backgroundColor: C.soft, borderWidth: 1.5, borderColor: C.accent, borderRadius: 14, paddingHorizontal: 12, marginBottom: 4 }, // small band between the two top tabs
+  head: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 6, marginBottom: 6 }, // plain text between the two top tabs
   headTxt: { fontFamily: F, fontSize: 12, lineHeight: 20, color: C.title },
-  surah: { fontFamily: F, textAlign: 'center', color: C.title, backgroundColor: C.soft, borderWidth: 1.5, borderColor: C.accent, borderRadius: 22, marginVertical: 6, overflow: 'hidden' },
+  surah: { fontFamily: F, textAlign: 'center', color: C.title }, // name of a surah that starts mid-page (the page header names the first one)
   qline: { fontFamily: 'Hafs', color: C.text, writingDirection: 'rtl' },
   flow: { fontSize: 24, lineHeight: 52, textAlign: 'right' },
   hl: { backgroundColor: C.hl },
