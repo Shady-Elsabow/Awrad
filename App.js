@@ -200,14 +200,15 @@ function Tafsir({ n, id, onClose }) {
 
 function Page({ lines, n, width, height, fit, left, cur, onAyah, onShare, marked, onMark }) {
   const a = ALL[START[n - 1]];
+  const mid = Math.min(Math.max(width / 2, left + 64), width - 56 - 64); // bookmark: page center, unless the counter tab leaves the juz no room there
   return (
     <View style={[st.page, fit && st.pageFit, { width, height }]}>
       <View style={[st.head, { marginHorizontal: fit ? -6 : -24 }]}>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={[st.headTxt, { marginLeft: left, width: Math.max(0, width / 2 - 16 - left), textAlign: 'center' }]}>الجزء {ar(a.juz)}</Text>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={[st.headTxt, { marginRight: 56, width: Math.max(0, width / 2 - 16 - 56), textAlign: 'right' }]}>{Q.surahs[a.s - 1][0]}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[st.headTxt, { marginLeft: left, width: Math.max(0, mid - 16 - left), textAlign: 'center' }]}>الجزء {ar(a.juz)}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[st.headTxt, { marginRight: 56, width: Math.max(0, width - mid - 16 - 56), textAlign: 'right' }]}>{Q.surahs[a.s - 1][0]}</Text>
       </View>
       {/* bookmark ribbon, like the thread in a printed mushaf */}
-      <Pressable onPress={onMark} hitSlop={12} style={st.ribbon}>
+      <Pressable onPress={onMark} hitSlop={12} style={[st.ribbon, { left: mid - (marked ? 20 : 13) }]}>
         <MaterialIcons name={marked ? 'bookmark' : 'bookmark-border'} size={marked ? 40 : 26} color={marked ? C.red : C.line} />
       </Pressable>
       {fit ? <MushafLines n={n} lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} /> : <FlowText lines={lines} top={a.s} cur={cur} onAyah={onAyah} onShare={onShare} />}
@@ -238,9 +239,9 @@ const TUTORIAL = [
 function Tutorial({ step, setStep, onDone }) {
   const [set, icon, title, text] = TUTORIAL[step], Icon = set === 'C' ? MaterialCommunityIcons : MaterialIcons, last = step === TUTORIAL.length - 1;
   return (
-    <SafeAreaProvider><SafeAreaView style={[st.modal, { padding: 24, justifyContent: 'center' }]}>
+    <SafeAreaProvider><SafeAreaView style={st.modal}><ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24 }}>{/* scrolls on short screens / large system fonts */}
       <View style={{ alignItems: 'center' }}>
-        <Icon name={icon} size={96} color={C.accent} />
+        <Icon name={icon} size={72} color={C.accent} />
         <Text style={[st.title, { textAlign: 'center', fontSize: 22, marginTop: 20 }]}>{title}</Text>
         <Text style={{ fontSize: 17, lineHeight: 30, textAlign: 'center', color: C.text, marginTop: 12 }}>{text}</Text>
         <Text style={{ color: C.btn2, marginTop: 18 }}>{ar(step + 1)} / {ar(TUTORIAL.length)}</Text>
@@ -248,7 +249,7 @@ function Tutorial({ step, setStep, onDone }) {
       <Btn t={last ? 'ابدأ القراءة' : 'التالي'} on={() => (last ? onDone() : setStep(step + 1))} style={{ marginTop: 28 }} />
       {step > 0 && <Btn t="السابق" on={() => setStep(step - 1)} style={st.btn2} />}
       {!last && <Btn t="تخطي" on={onDone} style={st.btn2} />}
-    </SafeAreaView></SafeAreaProvider>
+    </ScrollView></SafeAreaView></SafeAreaProvider>
   );
 }
 
@@ -257,6 +258,8 @@ export default function Root() { return <Recover><App /></Recover>; }
 function App() {
   const [loaded] = useFonts({ AmiriQuran_400Regular, Hafs: require('./assets/fonts/UthmanicHafs.ttf') });
   const { width } = useWindowDimensions();
+  const k = Math.min(1, width / 384); // narrow screens: the bars' icons, labels and gaps scale down with the width
+  const pb = [st.pbtn, { paddingHorizontal: 9 * k }];
   const [modal, setModal] = useState(null); // 'index' | 'settings' | 'repeat'
   const [cfg, setCfg] = useState(() => { const c = { ...DEFAULT, ...loadSettings() }; return RECITERS.some((r) => r.subfolder === c.reciter) ? c : { ...c, reciter: DEFAULT.reciter }; });
   const [rep, setRep] = useState({ fs: 1, fa: 1, ts: 1, ta: 7, ayah: 1, range: 1 });
@@ -448,14 +451,14 @@ function App() {
   return (
     <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar barStyle={cfg.theme === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={C.bg} />
-      <Animated.View style={{ height: topH, overflow: 'hidden' }}><View style={[st.bar, { height: 44, alignItems: 'center' }]}>
-        <Pressable style={st.barBtn} onPress={() => setModal('index')}><MaterialIcons name="menu" size={22} color={C.on} /><Text style={st.barTxt}>الفهرس</Text></Pressable>
-        <Pressable style={st.barBtn} onPress={() => setModal('tafsir')}><MaterialIcons name="menu-book" size={20} color={C.on} /><Text style={st.barTxt}>التفسير</Text></Pressable>
-        <Pressable style={st.barBtn} onPress={() => update({ mode: cfg.mode === 'normal' ? 'comfort' : 'normal' })}>
-          <MaterialIcons name="visibility" size={22} color={C.on} />
-          <Text style={st.barTxt}>{cfg.mode === 'normal' ? 'خط كبير' : 'الصفحة كاملة'}</Text>
-        </Pressable>
-        <Pressable style={st.barBtn} onPress={() => setModal('settings')}><MaterialIcons name="settings" size={22} color={C.on} /><Text style={st.barTxt}>الإعدادات</Text></Pressable>
+      <Animated.View style={{ height: topH, overflow: 'hidden' }}><View style={[st.bar, { height: 44, alignItems: 'center', gap: 2 }]}>
+        {[['menu', 'الفهرس', () => setModal('index')], ['menu-book', 'التفسير', () => setModal('tafsir')],
+          ['visibility', cfg.mode === 'normal' ? 'خط كبير' : 'الصفحة كاملة', () => update({ mode: cfg.mode === 'normal' ? 'comfort' : 'normal' })],
+          ['settings', 'الإعدادات', () => setModal('settings')]].map(([icon, t, on]) => (
+          <Pressable key={icon} style={[st.barBtn, { flexShrink: 1, gap: 6 * k }]} onPress={on}>
+            <MaterialIcons name={icon} size={22 * k} color={C.on} />
+            <Text style={[st.barTxt, { flexShrink: 1, fontSize: 14 * k }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{t}</Text>
+          </Pressable>))}
       </View></Animated.View>
       <View style={{ zIndex: 3 }}>
         <Pressable style={st.topTab} onPress={() => update({ topBar: cfg.topBar === false })}>
@@ -478,16 +481,16 @@ function App() {
           marked={cfg.bookmark === i} onMark={() => update({ bookmark: cfg.bookmark === i ? null : i })} />} />
       <Animated.View style={{ height: barH }}>{/* the bar sinks when audio is off; the headphones tab stays */}
         <View style={{ flex: 1, overflow: 'hidden' }}><View style={[st.player, { height: 60 }]}>
-        <Pressable style={st.rc} onPress={() => { setRq(''); setModal('reciter'); }}>
+        <Pressable style={[st.rc, { width: 90 * k }]} onPress={() => { setRq(''); setModal('reciter'); }}>
           <Text style={st.rcTxt} numberOfLines={1}>{reciterOf(cfg.reciter).short}</Text><MaterialIcons name="arrow-drop-up" size={20} color={C.on} />
         </Pressable>
-        <View style={{ flex: 1, flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 }}><>
-          <Ico n="skip-next" size={20} style={st.pbtn} on={() => skip(-1)} />
-          {wait === 1 ? <Pressable style={[st.btn, st.pbtn]} onPress={onPlay}><ActivityIndicator size="small" color={C.on} /></Pressable>
-            : <Ico n={status.playing ? "pause" : "play-arrow"} size={20} style={st.pbtn} on={onPlay} />}
-          <Ico n="skip-previous" size={20} style={st.pbtn} on={() => skip(1)} />
-          <Ico n="repeat" size={20} style={st.pbtn} on={() => setModal("repeat")} />
-          <Pressable style={[st.btn, st.pbtn, st.speed]} onPress={safe(() => setRate(SPEEDS[(SPEEDS.indexOf(cfg.rate) + 1) % SPEEDS.length]))}>
+        <View style={{ flex: 1, flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 * k }}><>
+          <Ico n="skip-next" size={20 * k} style={pb} on={() => skip(-1)} />
+          {wait === 1 ? <Pressable style={[st.btn, pb]} onPress={onPlay}><ActivityIndicator size="small" color={C.on} /></Pressable>
+            : <Ico n={status.playing ? "pause" : "play-arrow"} size={20 * k} style={pb} on={onPlay} />}
+          <Ico n="skip-previous" size={20 * k} style={pb} on={() => skip(1)} />
+          <Ico n="repeat" size={20 * k} style={pb} on={() => setModal("repeat")} />
+          <Pressable style={[st.btn, pb, st.speed, { minWidth: 40 * k }]} onPress={safe(() => setRate(SPEEDS[(SPEEDS.indexOf(cfg.rate) + 1) % SPEEDS.length]))}>
             <Text style={[st.btnTxt, { fontSize: 14 }]}>{ar(cfg.rate).replace('.', '٫')}×</Text>
           </Pressable>
         </></View>
@@ -637,7 +640,7 @@ function App() {
             getItemLayout={(_, i) => ({ length: 52, offset: 52 * i, index: i })}
             renderItem={({ item: r }) => (
               <Pressable onPress={() => { if (dl == null) { update({ reciter: r.subfolder }); setModal(null); } }} style={[st.prow, { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' }, r.subfolder === cfg.reciter && { backgroundColor: C.soft }]}>
-                <Text style={st.rowTxt}>{r.name}</Text>{cfg.downloaded[r.subfolder] && <Text style={st.rowTxt}>✓</Text>}
+                <Text style={[st.rowTxt, { flex: 1, textAlign: 'right' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{r.name}</Text>{cfg.downloaded[r.subfolder] && <Text style={st.rowTxt}>✓</Text>}
               </Pressable>)} />
           </Pressable>
         </Pressable>
@@ -658,7 +661,7 @@ const makeStyles = (C) => StyleSheet.create({
   hl: { backgroundColor: C.hl },
   num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: C.accent, borderTopWidth: 1, borderColor: C.line },
   more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: C.barA, borderRadius: 20, padding: 4 },
-  ribbon: { position: 'absolute', top: 0, alignSelf: 'center', zIndex: 2 },
+  ribbon: { position: 'absolute', top: 0, zIndex: 2 },
   done: { position: 'absolute', left: 8, top: 0, flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 5, height: 24, backgroundColor: C.soft, borderWidth: 1.5, borderTopWidth: 0, borderColor: C.accent, borderBottomLeftRadius: 12, borderBottomRightRadius: 12 }, // tab hanging down from the top bar
   topTab: { position: 'absolute', right: 8, top: 0, width: 44, height: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bar, borderBottomLeftRadius: 12, borderBottomRightRadius: 12 }, // stays when the top bar is hidden
   aerr: { position: 'absolute', left: 60, right: 8, top: -44, minHeight: 38, flexDirection: 'row-reverse', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, borderWidth: 1, borderColor: C.red, backgroundColor: C.redSoft }, // "audio failed" note above the audio bar
