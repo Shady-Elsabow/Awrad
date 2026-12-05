@@ -683,7 +683,11 @@ function App() {
       </Modal>
       {shot && <View ref={shotRef} collapsable={false} testID="shot" pointerEvents="none"
         style={{ position: 'absolute', top: 0, left: -width * shotScale - 100, width: width * shotScale, height: winH * shotScale, backgroundColor: C.bg, paddingHorizontal: width * shotScale * 0.03, paddingVertical: winH * shotScale * 0.045 }}>
-        <MushafLines n={shot} lines={Q.pages[shot - 1]} cur={null} shot onDrawn={onShot} />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 8 * shotScale, marginBottom: 10 * shotScale }}>
+          {[`الجزء ${ar(ALL[START[shot - 1]].juz)}`, Q.surahs[ALL[START[shot - 1]].s - 1][0]].map((t) => <Text key={t} allowFontScaling={false} style={[st.headTxt, { fontSize: 13 * shotScale, lineHeight: 22 * shotScale }]}>{t}</Text>)}
+        </View>
+        <View style={{ flex: 1 }}><MushafLines n={shot} lines={Q.pages[shot - 1]} cur={null} shot onDrawn={onShot} /></View>
+        <Text allowFontScaling={false} style={[st.headTxt, { fontSize: 13 * shotScale, lineHeight: 22 * shotScale, textAlign: 'center', marginTop: 10 * shotScale }]}>{ar(shot)}</Text>
       </View>}
     </SafeAreaView></SafeAreaProvider>
   );
