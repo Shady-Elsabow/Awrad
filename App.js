@@ -1,8 +1,10 @@
 import { Component, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, FlatList, Modal, Pressable, ScrollView, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
+import { ActivityIndicator, Animated, FlatList, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
+import { captureRef } from 'react-native-view-shot';
+import * as Sharing from 'expo-sharing';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Q from './quran.json';
@@ -45,7 +47,7 @@ const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّ
 const median = (xs) => { const v = xs.filter(Boolean).sort((p, q) => p - q); return v[v.length >> 1]; };
 // Full-page mode: the 15 lines of the Madina mushaf, drawn with the page's own font (downloaded on first use, then kept).
 // Until the font is there (or when it cannot be fetched) the page falls back to the large-text view.
-function MushafLines({ n, lines: flow, cur, onAyah, onShare }) {
+function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { // shot: drawn for the shared picture
   const lines = Q.v2[n - 1], name = fontName(n);
   const [box, setBox] = useState(null);
   const [ready, setReady] = useState(fontReady(n));
@@ -57,9 +59,10 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare }) {
     if (!ready) { setFailed(false); go(); }
     return () => { live = false; clearTimeout(t); };
   }, [round]);
-  const first = n <= 2, top = ALL[START[n - 1]].s; // pages 1-2: short centered lines; top: the surah already named in the page header
+  const first = n <= 2, top = shot ? 0 : ALL[START[n - 1]].s; // pages 1-2: short centered lines; top: the surah already named in the page header
   const widths = Q.w2[n - 1], avail = box ? box.w * 0.98 : 0;
   const fs = box ? Math.min(avail / median(widths), box.h / 15 / 1.6) : 0; // lines fill the width; a rare longer line shrinks a little
+  useEffect(() => { if (ready && fs > 0) onDrawn?.(); }, [ready, fs > 0]);
   return (
     <View style={{ flex: 1, justifyContent: first && ready ? 'center' : 'space-between' }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       {!ready && <Text style={{ textAlign: 'center', fontSize: 12, color: failed ? C.red : C.btn2 }}>{failed ? 'تعذر تحميل خط المصحف لهذه الصفحة، تأكد من الاتصال بالإنترنت' : 'جاري تحميل خط الصفحة…'}</Text>}
@@ -263,8 +266,8 @@ export default function Root() { return <Recover><App /></Recover>; }
 
 function App() {
   const [loaded] = useFonts({ AmiriQuran_400Regular, Hafs: require('./assets/fonts/UthmanicHafs.ttf') });
-  const { width } = useWindowDimensions();
-  const k = Math.min(1, width / 384); // narrow screens: the bars' icons, labels and gaps scale down with the width
+  const { width, height: winH } = useWindowDimensions();
+  const k = Math.min(1, width / 412); // narrow screens: the bars' icons, labels and gaps scale down with the width
   const pb = [st.pbtn, { paddingHorizontal: 9 * k }];
   const [modal, setModal] = useState(null); // 'index' | 'settings' | 'repeat'
   const [cfg, setCfg] = useState(() => { const c = { ...DEFAULT, ...loadSettings() }; return RECITERS.some((r) => r.subfolder === c.reciter) ? c : { ...c, reciter: DEFAULT.reciter }; });
@@ -273,6 +276,8 @@ function App() {
   const [listH, setListH] = useState(0);
   const vert = cfg.turn === 'v'; // pages turn downwards instead of sideways
   const [rq, setRq] = useState(''); // reciter search text
+  const [shot, setShot] = useState(null); // page number being drawn off-screen for the share button
+  const shotRef = useRef();
   const [doneW, setDoneW] = useState(100); // measured width of the counter tab: the page header is laid out around it
   applyTheme(cfg.theme);
   const [tut, setTut] = useState(cfg.tutorial ? null : 0); // tutorial step; shown on the first launch
@@ -441,6 +446,23 @@ function App() {
     const i = tracks.current.findIndex((t, j) => t.k === k && (d > 0 ? j > pos : j < pos));
     if (cur == null || i < 0) playFrom(k); else if (timed) jump(i); else pl.skipTo(i);
   };
+  // Share button: a picture of the current mushaf page alone - no bars, buttons or labels - shaped like the phone's
+  // screen and at least 1080 px wide. The page is drawn off-screen (ShotPage below), captured, then handed to the share sheet.
+  const sharePage = safe(async () => {
+    if (shot) return;
+    const n = page.current + 1;
+    try { await loadPageFont(n); } catch { return alert('تعذر تجهيز صورة الصفحة، تأكد من الاتصال بالإنترنت'); }
+    setShot(n);
+  });
+  const onShot = safe(async () => {
+    await new Promise((r) => setTimeout(r, 200)); // let the page be painted
+    try {
+      const uri = await captureRef(shotRef, { format: 'png', quality: 1, result: 'tmpfile' });
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'مشاركة الصفحة' });
+    } catch (e) { console.warn(e); alert('تعذر إنشاء صورة الصفحة'); }
+    setShot(null);
+  });
+  const shotScale = Math.max(1, 1080 / (width * PixelRatio.get()));
   const downloadMushaf = async () => {
     fcancel.current = false; setFdl(0);
     try { if (await downloadAllFonts(setFdl, () => fcancel.current)) update({ mushafOffline: true }); }
@@ -460,12 +482,12 @@ function App() {
     <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar barStyle={cfg.theme === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={C.bg} />
       <Animated.View style={{ height: topH, overflow: 'hidden' }}><View style={[st.bar, { height: 44, alignItems: 'center', gap: 2 }]}>
-        {[['menu', 'الفهرس', () => setModal('index')], ['menu-book', 'التفسير', () => setModal('tafsir')],
+        {[['share', '', sharePage], ['menu', 'الفهرس', () => setModal('index')], ['menu-book', 'التفسير', () => setModal('tafsir')],
           ['visibility', cfg.mode === 'normal' ? 'خط كبير' : 'الصفحة كاملة', () => update({ mode: cfg.mode === 'normal' ? 'comfort' : 'normal' })],
           ['settings', 'الإعدادات', () => setModal('settings')]].map(([icon, t, on]) => (
           <Pressable key={icon} style={[st.barBtn, { flexShrink: 1, gap: 6 * k }]} onPress={on}>
             <MaterialIcons name={icon} size={22 * k} color={C.on} />
-            <Text style={[st.barTxt, { flexShrink: 1, fontSize: 14 * k }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{t}</Text>
+            {!!t && <Text style={[st.barTxt, { flexShrink: 1, fontSize: 14 * k }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{t}</Text>}
           </Pressable>))}
       </View></Animated.View>
       <View style={{ zIndex: 3 }}>
@@ -659,6 +681,10 @@ function App() {
           </Pressable>
         </Pressable>
       </Modal>
+      {shot && <View ref={shotRef} collapsable={false} testID="shot" pointerEvents="none"
+        style={{ position: 'absolute', top: 0, left: -width * shotScale - 100, width: width * shotScale, height: winH * shotScale, backgroundColor: C.bg, paddingHorizontal: width * shotScale * 0.03, paddingVertical: winH * shotScale * 0.045 }}>
+        <MushafLines n={shot} lines={Q.pages[shot - 1]} cur={null} shot onDrawn={onShot} />
+      </View>}
     </SafeAreaView></SafeAreaProvider>
   );
 }
