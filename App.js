@@ -1,5 +1,5 @@
 import { Component, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, FlatList, Modal, Pressable, ScrollView, Share, StatusBar, Text, TextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
+import { ActivityIndicator, Animated, FlatList, Modal, Pressable, ScrollView, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
@@ -33,6 +33,12 @@ class Recover extends Component { // re-mounts the UI after a render error inste
   render() { return <View key={this.state.k} style={{ flex: 1 }}>{this.props.children}</View>; }
 }
 
+// The phone's "font size" setting enlarges the app's text by at most 25%, so bars, tabs and lists keep their shape.
+// Reading text (large-text mode, tafsir) passes maxFontSizeMultiplier={0} to follow the setting fully; the lines of the
+// full mushaf page are sized to fill the page width and do not follow it at all (allowFontScaling={false}).
+const Text = (p) => <RNText maxFontSizeMultiplier={1.25} {...p} />;
+const TextInput = (p) => <RNTextInput maxFontSizeMultiplier={1.25} {...p} />;
+
 const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
 
 // Normal mode: the 15 lines of the Madina mushaf, each line stretched to the full width.
@@ -60,10 +66,10 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare }) {
       {!ready && failed && <Pressable onPress={() => setRound(round + 1)} style={{ alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 4, borderRadius: 12, backgroundColor: C.accent }}><Text style={{ color: C.onAccent, fontSize: 12, fontWeight: 'bold' }}>إعادة المحاولة</Text></Pressable>}
       {!ready && <FlowText lines={flow} top={top} cur={cur} onAyah={onAyah} onShare={onShare} />}
       {ready && fs > 0 && lines.map((l, i) => {
-        if (l === 'b') return <Text key={i} style={[st.qline, { fontSize: fs * 0.85, textAlign: 'center' }]}>{BASMALA}</Text>;
-        if (typeof l === 'string') return +l.slice(1) === top ? null : <Text key={i} style={[st.surah, { fontSize: fs * 0.7, lineHeight: fs * 1.5 }]}>{Q.surahs[+l.slice(1) - 1][0]}</Text>;
+        if (l === 'b') return <Text key={i} allowFontScaling={false} numberOfLines={1} style={[st.qline, { fontSize: fs * 0.85, textAlign: 'center' }]}>{BASMALA}</Text>;
+        if (typeof l === 'string') return +l.slice(1) === top ? null : <Text key={i} allowFontScaling={false} style={[st.surah, { fontSize: fs * 0.7, lineHeight: fs * 1.5 }]}>{Q.surahs[+l.slice(1) - 1][0]}</Text>;
         return (
-          <Text key={i} numberOfLines={1} style={{ fontFamily: name, fontSize: Math.min(fs, avail / widths[i]), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, marginVertical: first ? fs * 0.3 : 0 }}>
+          <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: Math.min(fs, avail / widths[i]), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, marginVertical: first ? fs * 0.3 : 0 }}>
             {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{(j ? ' ' : '') + t}</Text>)}
           </Text>
         );
@@ -103,8 +109,8 @@ function FlowText({ lines, top, cur, onAyah, onShare }) {
         {groups.map((g, i) => (
           <View key={i} onLayout={(e) => { lay.current[i] = { ...lay.current[i], gy: e.nativeEvent.layout.y }; setMeasured((n) => n + 1); }}>
             {g.s && g.s !== top && <Text style={[st.surah, { fontSize: 16 }]}>{Q.surahs[g.s - 1][0]}</Text>}
-            {g.s && g.s !== 1 && g.s !== 9 && <Text style={[st.qline, st.flow, { textAlign: 'center' }]}>{BASMALA}</Text>}
-            <Text style={[st.qline, st.flow]} onLayout={(e) => { lay.current[i] = { ...lay.current[i], ty: e.nativeEvent.layout.y, th: e.nativeEvent.layout.height }; setMeasured((n) => n + 1); }}>
+            {g.s && g.s !== 1 && g.s !== 9 && <Text maxFontSizeMultiplier={0} style={[st.qline, st.flow, { textAlign: 'center' }]}>{BASMALA}</Text>}
+            <Text maxFontSizeMultiplier={0} style={[st.qline, st.flow]} onLayout={(e) => { lay.current[i] = { ...lay.current[i], ty: e.nativeEvent.layout.y, th: e.nativeEvent.layout.height }; setMeasured((n) => n + 1); }}>
               {g.items.map(({ k, t }) => <Text key={k} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{t.replace(/ (\S+)$/, '\u00A0$1') + ' '}</Text>)}
             </Text>
           </View>
@@ -181,16 +187,16 @@ function Tafsir({ n, id, onClose }) {
   return (
     <SafeAreaProvider><SafeAreaView style={st.modal}>
       <View style={[st.bar, { alignItems: 'center' }]}>
-        <Text style={st.barTxt}>{TAFSIRS.find((t) => t[0] === id)?.[1]} - صفحة {ar(n)}</Text>
+        <Text style={[st.barTxt, { flex: 1, textAlign: 'right' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{TAFSIRS.find((t) => t[0] === id)?.[1]} - صفحة {ar(n)}</Text>
         <Pressable style={st.barBtn} onPress={onClose}><MaterialIcons name="close" size={22} color={C.on} /><Text style={st.barTxt}>إخفاء التفسير</Text></Pressable>
       </View>
-      <ScrollView contentContainerStyle={{ padding: 16 }}>
+      <ScrollView contentContainerStyle={st.sheet}>
         {err && <Text style={[st.rowTxt, { textAlign: 'center' }]}>تعذر تحميل التفسير، تأكد من الاتصال بالإنترنت</Text>}
         {!rows && !err && <Text style={[st.rowTxt, { textAlign: 'center' }]}>جاري تحميل التفسير…</Text>}
         {rows?.map((g) => (
           <View key={g.ks[0]} style={{ marginBottom: 18 }}>
             <Text style={[st.qline, { fontSize: 21, lineHeight: 44, textAlign: 'right', color: C.title }]}>{g.ks.map((k) => `${ayahText(k)} ${ar(ALL[k].a)}`).join(' ')}</Text>
-            <Text style={{ fontSize: 17, lineHeight: 30, textAlign: 'right', color: C.text, writingDirection: 'rtl' }}>{g.text}</Text>
+            <Text maxFontSizeMultiplier={0} style={{ fontSize: 17, lineHeight: 30, textAlign: 'right', color: C.text, writingDirection: 'rtl' }}>{g.text}</Text>
           </View>
         ))}
       </ScrollView>
@@ -239,7 +245,7 @@ const TUTORIAL = [
 function Tutorial({ step, setStep, onDone }) {
   const [set, icon, title, text] = TUTORIAL[step], Icon = set === 'C' ? MaterialCommunityIcons : MaterialIcons, last = step === TUTORIAL.length - 1;
   return (
-    <SafeAreaProvider><SafeAreaView style={st.modal}><ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24 }}>{/* scrolls on short screens / large system fonts */}
+    <SafeAreaProvider><SafeAreaView style={st.modal}><ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, paddingBottom: 40 }}>{/* scrolls on short screens / large system fonts */}
       <View style={{ alignItems: 'center' }}>
         <Icon name={icon} size={72} color={C.accent} />
         <Text style={[st.title, { textAlign: 'center', fontSize: 22, marginTop: 20 }]}>{title}</Text>
@@ -485,7 +491,7 @@ function App() {
       <Animated.View style={{ height: barH }}>{/* the bar sinks when audio is off; the headphones tab stays */}
         <View style={{ flex: 1, overflow: 'hidden' }}><View style={[st.player, { height: 60 }]}>
         <Pressable style={[st.rc, { width: 90 * k }]} onPress={() => { setRq(''); setModal('reciter'); }}>
-          <Text style={st.rcTxt} numberOfLines={1}>{reciterOf(cfg.reciter).short}</Text><MaterialIcons name="arrow-drop-up" size={20} color={C.on} />
+          <Text style={st.rcTxt} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{reciterOf(cfg.reciter).short}</Text><MaterialIcons name="arrow-drop-up" size={20} color={C.on} />
         </Pressable>
         <View style={{ flex: 1, flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 * k }}><>
           <Ico n="skip-next" size={20 * k} style={pb} on={() => skip(-1)} />
@@ -513,7 +519,7 @@ function App() {
               <Text style={[st.rowTxt, { color: C.red }]}>صفحة {ar(cfg.bookmark + 1)}</Text>
             </Pressable>
           )}
-          <FlatList data={Q.surahs} keyExtractor={(_, i) => String(i)}
+          <FlatList data={Q.surahs} keyExtractor={(_, i) => String(i)} contentContainerStyle={{ paddingBottom: 40 }}
             renderItem={({ item: [name, p], index: i }) => (
               <Pressable onPress={() => go(p)} style={st.row}>
                 <Text style={st.rowTxt}>{ar(i + 1)}. {name}</Text><Text style={st.rowTxt}>{ar(p)}</Text>
@@ -522,7 +528,7 @@ function App() {
       </Modal>
 
       <Modal visible={modal === 'repeat'} onRequestClose={() => setModal(null)}>
-        <SafeAreaProvider><SafeAreaView style={st.modal}><ScrollView contentContainerStyle={{ padding: 16 }}>
+        <SafeAreaProvider><SafeAreaView style={st.modal}><ScrollView contentContainerStyle={st.sheet}>
           <Text style={st.title}>إعدادات التكرار</Text>
           <Text style={st.sub}>من</Text>
           <Pressable style={st.field} onPress={() => setPick('fs')}><Text style={st.rowTxt}>السورة</Text><Text style={st.pickTxt}>{Q.surahs[rep.fs - 1][0]} ▾</Text></Pressable>
@@ -574,7 +580,7 @@ function App() {
       </Modal>
 
       <Modal visible={modal === 'settings'} onRequestClose={() => setModal(null)}>
-        <SafeAreaProvider><SafeAreaView style={st.modal}><ScrollView contentContainerStyle={{ padding: 16 }}>
+        <SafeAreaProvider><SafeAreaView style={st.modal}><ScrollView contentContainerStyle={st.sheet}>
           <Text style={st.title}>الإعدادات</Text>
           <Btn t="شرح التطبيق" on={() => { setModal(null); setTut(0); }} style={st.btn2} />
           <Text style={st.sub}>المظهر</Text>
@@ -686,6 +692,7 @@ const makeStyles = (C) => StyleSheet.create({
   btn2: { backgroundColor: C.btn2 },
   btnTxt: { color: C.on, fontSize: 16 },
   modal: { flex: 1, backgroundColor: C.bg },
+  sheet: { padding: 16, paddingBottom: 40 }, // scrolling screens: room below the last button, clear of the phone's navigation bar
   title: { fontSize: 20, fontWeight: 'bold', color: C.title, marginTop: 12, textAlign: 'right' },
   sub: { fontSize: 16, color: C.accent, marginTop: 12, textAlign: 'right', fontWeight: 'bold' },
   field: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
