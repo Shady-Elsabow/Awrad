@@ -96,7 +96,7 @@ function FlowText({ lines, top, cur, onAyah, onShare }) {
   }), [cur, measured]);
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView ref={sv} contentContainerStyle={{ paddingVertical: 10 }} scrollEventThrottle={100}
+      <ScrollView ref={sv} nestedScrollEnabled contentContainerStyle={{ paddingVertical: 10 }} scrollEventThrottle={100}
         onScroll={(e) => { view.current.y = e.nativeEvent.contentOffset.y; check(); }}
         onLayout={(e) => { view.current.h = e.nativeEvent.layout.height; check(); setMeasured((n) => n + 1); }}
         onContentSizeChange={(w, h) => { view.current.c = h; check(); }}>
@@ -265,6 +265,7 @@ function App() {
   const [rep, setRep] = useState({ fs: 1, fa: 1, ts: 1, ta: 7, ayah: 1, range: 1 });
   const [dl, setDl] = useState(null); // download progress 0..1
   const [listH, setListH] = useState(0);
+  const vert = cfg.turn === 'v'; // pages turn downwards instead of sideways
   const [rq, setRq] = useState(''); // reciter search text
   const [doneW, setDoneW] = useState(100); // measured width of the counter tab: the page header is laid out around it
   applyTheme(cfg.theme);
@@ -289,6 +290,7 @@ function App() {
   const barH = useRef(new Animated.Value(cfg.audio ? 60 : 0)).current;
   const topH = useRef(new Animated.Value(cfg.topBar === false ? 0 : 44)).current; // top bar: hidden/shown by its tab
   useEffect(() => { Animated.timing(topH, { toValue: cfg.topBar === false ? 0 : 44, duration: 300, useNativeDriver: false }).start(); }, [cfg.topBar]);
+  useEffect(() => { if (vert && listH) list.current?.scrollToIndex({ index: page.current, animated: false }); }, [listH]); // vertical pages: a bar opening or closing changes every page's offset
   useEffect(() => { Animated.timing(barH, { toValue: cfg.audio ? 60 : 0, duration: 300, useNativeDriver: false }).start(); }, [cfg.audio]);
   const update = (c) => setCfg((o) => { const n = { ...o, ...c }; saveSettings(n); return n; });
   // المداومة: opening the mushaf counts the day in the streak; every page opened counts toward the daily goal.
@@ -472,10 +474,11 @@ function App() {
           <MaterialIcons name="add-circle-outline" size={13} color={readToday ? C.onAccent : C.accent} />
         </Pressable>
       </View>
-      <FlatList ref={list} data={Q.pages} horizontal pagingEnabled inverted key={width + cfg.mode + cfg.theme} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
+      {/* pages turn sideways (right to left) or, by a setting, downwards; the vertical list is built again once its height is known */}
+      <FlatList ref={list} data={Q.pages} horizontal={!vert} inverted={!vert} pagingEnabled key={width + cfg.mode + cfg.theme + (vert ? 'v' + (listH > 0) : '')} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
         keyExtractor={(_, i) => String(i)} initialNumToRender={2} windowSize={3} extraData={[mark, cfg.bookmark, doneW]} initialScrollIndex={page.current}
-        onMomentumScrollEnd={(e) => { page.current = Math.round(e.nativeEvent.contentOffset.x / width); visit(page.current); }}
-        getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+        onMomentumScrollEnd={(e) => { page.current = Math.round(vert ? e.nativeEvent.contentOffset.y / listH : e.nativeEvent.contentOffset.x / width); visit(page.current); }}
+        getItemLayout={(_, i) => ({ length: vert ? listH : width, offset: (vert ? listH : width) * i, index: i })}
         renderItem={({ item, index: i }) => <Page lines={item} n={i + 1} width={width} left={doneW + 10} height={listH || undefined} fit={cfg.mode === 'normal'} cur={mark} onAyah={onAyah}
           onShare={(k) => setShare({ from: k, to: k })}
           marked={cfg.bookmark === i} onMark={() => update({ bookmark: cfg.bookmark === i ? null : i })} />} />
@@ -583,6 +586,11 @@ function App() {
           <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
             <Btn t="الصفحة كاملة" on={() => update({ mode: 'normal' })} style={[{ flex: 1 }, cfg.mode !== 'normal' && st.btn2]} />
             <Btn t="خط كبير" on={() => update({ mode: 'comfort' })} style={[{ flex: 1 }, cfg.mode !== 'comfort' && st.btn2]} />
+          </View>
+          <Text style={st.sub}>اتجاه تقليب الصفحات</Text>
+          <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
+            <Btn t="يمين ويسار" on={() => update({ turn: 'h' })} style={[{ flex: 1 }, vert && st.btn2]} />
+            <Btn t="أعلى وأسفل" on={() => update({ turn: 'v' })} style={[{ flex: 1 }, !vert && st.btn2]} />
           </View>
           <Text style={st.sub}>المصحف بدون إنترنت</Text>
           {cfg.mushafOffline ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ المصحف كاملًا محمّل على جهازك</Text>
