@@ -22,6 +22,7 @@ const ar = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const F = 'AmiriQuran_400Regular';
 const surahEnd = (k) => { let e = k; while (ALL[e + 1]?.s === ALL[k].s) e++; return e; };
 const COUNT = Q.surahs.map((_, i) => ALL.filter((x) => x.s === i + 1).length);
+const SURAHS = Q.surahs.map(([name, p], i) => ({ name, p, i, short: '', subfolder: String(i + 1) })); // in the shape the name search takes
 const START = Q.pages.map((_, i) => ALL.findIndex((x) => x.page === i)); // first ayah index of each page
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const DEFAULT = { theme: 'light', times: DEFAULT_TIMES, tafsir: 16, reminders: true, goal: 2, streak: 0, read: {}, rate: 1, audio: false, mode: 'comfort', reciter: 'Husary_64kbps', downloaded: {} };
@@ -279,6 +280,8 @@ function App() {
   const [rq, setRq] = useState(''); // reciter search text
   const [sq, setSq] = useState(null); // ayah search text; null: the search bar is closed
   const [found, setFound] = useState(null); // ayah search results (ayah indexes)
+  const [itab, setItab] = useState('s'); // index tab: 's' surah by name | 'p' page by number
+  const [iq, setIq] = useState(''); // what is typed in the index
   const [shot, setShot] = useState(null); // page number being drawn off-screen for the share button
   const shotRef = useRef();
   const [doneW, setDoneW] = useState(100); // measured width of the counter tab: the page header is laid out around it
@@ -423,6 +426,10 @@ function App() {
   const go = safe((p) => { setModal(null); page.current = p - 1; visit(p - 1); list.current.scrollToIndex({ index: p - 1, animated: false }); });
   // Tapping an ayah selects it. It never starts audio: while the reciter is reading it moves him to that ayah,
   // otherwise the loaded playlist is dropped so the play button starts from the selected ayah.
+  const goPage = () => {
+    const p = parseInt(iq.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), 10);
+    if (p >= 1 && p <= Q.pages.length) go(p); else alert(`اكتب رقم صفحة من ١ إلى ${ar(Q.pages.length)}`);
+  };
   const find = () => { Keyboard.dismiss(); setFound(searchAyahs(sq)); };
   const endFind = () => { setSq(null); setFound(null); };
   const onAyah = safe((k) => {
@@ -487,7 +494,7 @@ function App() {
     <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar barStyle={cfg.theme === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={C.bg} />
       <Animated.View style={{ height: topH, overflow: 'hidden' }}><View style={[st.bar, { height: 44, alignItems: 'center', gap: 2 }]}>
-        {[['share', '', sharePage], ['search', '', () => setSq('')], ['menu', 'الفهرس', () => setModal('index')], ['menu-book', 'التفسير', () => setModal('tafsir')],
+        {[['share', '', sharePage], ['search', '', () => setSq('')], ['menu', 'الفهرس', () => { setIq(''); setModal('index'); }], ['menu-book', 'التفسير', () => setModal('tafsir')],
           ['settings', 'الإعدادات', () => setModal('settings')]].map(([icon, t, on]) => (
           <Pressable key={icon} style={[st.barBtn, { flexShrink: 1, gap: 6 * k }]} onPress={on}>
             <MaterialIcons name={icon} size={22 * k} color={C.on} />
@@ -553,17 +560,26 @@ function App() {
 
       <Modal visible={modal === 'index'} onRequestClose={() => setModal(null)}>
         <SafeAreaProvider><SafeAreaView style={st.modal}>
-          {cfg.bookmark != null && (
+          <View style={{ flexDirection: 'row-reverse', gap: 8, paddingHorizontal: 12 }}>
+            {[['s', 'اسم السورة'], ['p', 'رقم الصفحة']].map(([id, t]) => <Btn key={id} t={t} on={() => { setItab(id); setIq(''); }} style={[{ flex: 1 }, itab !== id && st.btn2]} />)}
+          </View>
+          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, padding: 12 }}>
+            <TextInput key={itab} autoFocus={itab === 'p'} style={[st.input, { flex: 1, textAlign: 'right' }]} keyboardType={itab === 'p' ? 'numeric' : 'default'} placeholderTextColor={C.btn2}
+              placeholder={itab === 'p' ? `رقم الصفحة من ١ إلى ${ar(Q.pages.length)}` : 'ابحث باسم السورة'} value={iq} onChangeText={setIq} onSubmitEditing={itab === 'p' ? goPage : undefined} />
+            {itab === 'p' && <Btn t="اذهب" on={goPage} style={{ marginTop: 0 }} />}
+          </View>
+          {itab === 's' && !iq && cfg.bookmark != null && (
             <Pressable onPress={() => go(cfg.bookmark + 1)} style={[st.row, { backgroundColor: C.redSoft }]}>
               <Text style={[st.rowTxt, { color: C.red, fontWeight: 'bold' }]}>العلامة: {Q.surahs[ALL[START[cfg.bookmark]].s - 1][0]}</Text>
               <Text style={[st.rowTxt, { color: C.red }]}>صفحة {ar(cfg.bookmark + 1)}</Text>
             </Pressable>
           )}
-          <FlatList data={Q.surahs} keyExtractor={(_, i) => String(i)} contentContainerStyle={{ paddingBottom: 40 }}
-            renderItem={({ item: [name, p], index: i }) => (
+          {itab === 's' && <FlatList key={iq ? 'search' : 'all'} data={searchReciters(SURAHS, iq)} keyExtractor={(x) => String(x.i)} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled"
+            ListEmptyComponent={<Text style={[st.rowTxt, { textAlign: 'center', marginTop: 24 }]}>لا توجد سورة بهذا الاسم</Text>}
+            renderItem={({ item: { name, p, i } }) => (
               <Pressable onPress={() => go(p)} style={st.row}>
                 <Text style={st.rowTxt}>{ar(i + 1)}. {name}</Text><Text style={st.rowTxt}>{ar(p)}</Text>
-              </Pressable>)} />
+              </Pressable>)} />}
         </SafeAreaView></SafeAreaProvider>
       </Modal>
 
