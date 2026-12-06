@@ -1,5 +1,5 @@
 import { Component, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, FlatList, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
+import { ActivityIndicator, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
@@ -13,6 +13,7 @@ import { readCache, writeCache } from './cache';
 import { setReminders, DEFAULT_TIMES } from './reminders';
 import RECITERS from './reciters.json'; // from everyayah.com/data/recitations.js. Translation/dubbed recordings are parked in reciters-translations.json (removed for now, Dec 2026).
 import { searchReciters } from './search';
+import { searchAyahs } from './ayah-search';
 import { ALL, indexOf, buildSteps, toTracks, hasSurah, startPlaylist, downloadAll, deleteDownload } from './player';
 import { loadSettings, saveSettings } from './settings';
 import { refreshWidget } from './widget';
@@ -276,6 +277,8 @@ function App() {
   const [listH, setListH] = useState(0);
   const vert = cfg.turn === 'v'; // pages turn downwards instead of sideways
   const [rq, setRq] = useState(''); // reciter search text
+  const [sq, setSq] = useState(null); // ayah search text; null: the search bar is closed
+  const [found, setFound] = useState(null); // ayah search results (ayah indexes)
   const [shot, setShot] = useState(null); // page number being drawn off-screen for the share button
   const shotRef = useRef();
   const [doneW, setDoneW] = useState(100); // measured width of the counter tab: the page header is laid out around it
@@ -420,6 +423,8 @@ function App() {
   const go = safe((p) => { setModal(null); page.current = p - 1; visit(p - 1); list.current.scrollToIndex({ index: p - 1, animated: false }); });
   // Tapping an ayah selects it. It never starts audio: while the reciter is reading it moves him to that ayah,
   // otherwise the loaded playlist is dropped so the play button starts from the selected ayah.
+  const find = () => { Keyboard.dismiss(); setFound(searchAyahs(sq)); };
+  const endFind = () => { setSq(null); setFound(null); };
   const onAyah = safe((k) => {
     update({ last: k });
     if (status.playing) playFrom(k);
@@ -482,7 +487,7 @@ function App() {
     <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar barStyle={cfg.theme === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={C.bg} />
       <Animated.View style={{ height: topH, overflow: 'hidden' }}><View style={[st.bar, { height: 44, alignItems: 'center', gap: 2 }]}>
-        {[['share', '', sharePage], ['menu', 'الفهرس', () => setModal('index')], ['menu-book', 'التفسير', () => setModal('tafsir')],
+        {[['share', '', sharePage], ['search', '', () => setSq('')], ['menu', 'الفهرس', () => setModal('index')], ['menu-book', 'التفسير', () => setModal('tafsir')],
           ['settings', 'الإعدادات', () => setModal('settings')]].map(([icon, t, on]) => (
           <Pressable key={icon} style={[st.barBtn, { flexShrink: 1, gap: 6 * k }]} onPress={on}>
             <MaterialIcons name={icon} size={22 * k} color={C.on} />
@@ -500,6 +505,20 @@ function App() {
           <Text style={{ color: readToday ? C.onAccent : C.accent, fontSize: 10, fontWeight: 'bold' }}>العداد اليومي</Text>
           <MaterialIcons name="add-circle-outline" size={13} color={readToday ? C.onAccent : C.accent} />
         </Pressable>
+        {sq != null && (
+          <View style={[st.find, { maxHeight: listH }]}>
+            <View style={st.findRow}>
+              <TextInput autoFocus style={[st.input, { flex: 1, textAlign: 'right' }]} placeholder="كلمة أو جزء من آية" placeholderTextColor={C.btn2} value={sq} onChangeText={setSq} returnKeyType="search" onSubmitEditing={find} />
+              <Text style={st.findBtn} onPress={find}>بحث</Text>
+              <Text style={st.findBtn} onPress={endFind}>إلغاء</Text>
+            </View>
+            {found && <Text style={st.findCount}>{found.length ? `عدد النتائج: ${ar(found.length)}` : 'لا توجد نتائج'}</Text>}
+            {found && <FlatList data={found} keyExtractor={String} keyboardShouldPersistTaps="handled" renderItem={({ item: i }) => (
+              <Pressable style={st.findItem} onPress={() => { endFind(); onAyah(i); go(ALL[i].page + 1); }}>
+                <Text style={[st.qline, { fontSize: 19, lineHeight: 36 }]} maxFontSizeMultiplier={0}>{ayahText(i)}</Text>
+                <Text style={st.findRef}>{Q.surahs[ALL[i].s - 1][0]} - آية {ar(ALL[i].a)} - صفحة {ar(ALL[i].page + 1)}</Text>
+              </Pressable>)} />}
+          </View>)}
       </View>
       {/* pages turn sideways (right to left) or, by a setting, downwards; the vertical list is built again once its height is known */}
       <FlatList ref={list} data={Q.pages} horizontal={!vert} inverted={!vert} pagingEnabled key={width + cfg.mode + cfg.theme + (vert ? 'v' + (listH > 0) : '')} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
@@ -654,6 +673,7 @@ function App() {
           <Text style={[st.rowTxt, { textAlign: 'right', marginTop: 10 }]}>التزامك بالهدف آخر ٧ أيام</Text>
           <WeekChart read={cfg.read || {}} goal={cfg.goal} />
           <Btn t="إغلاق" on={() => setModal(null)} style={[st.btn2, { marginTop: 24 }]} />
+          <Text style={[st.findRef, { textAlign: 'center', marginTop: 16 }]}>نص البحث في الآيات من مشروع تنزيل tanzil.net</Text>
         </ScrollView></SafeAreaView></SafeAreaProvider>
       </Modal>
 
@@ -713,6 +733,12 @@ const makeStyles = (C) => StyleSheet.create({
   pbtn: { paddingHorizontal: 9, paddingVertical: 5, marginTop: 0 },
   speed: { minWidth: 40, paddingVertical: 6 },
   rcTxt: { color: C.on, fontSize: 13, textAlign: 'right', flexShrink: 1 },
+  find: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 4, backgroundColor: C.bg, borderBottomWidth: 1, borderColor: C.line }, // the ayah search: drops from the top bar, over the page
+  findRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: C.bar },
+  findBtn: { color: C.on, fontSize: 12, paddingVertical: 8 },
+  findCount: { fontSize: 13, fontWeight: 'bold', color: C.accent, textAlign: 'right', padding: 10 },
+  findItem: { paddingVertical: 8, paddingHorizontal: 14, borderTopWidth: 1, borderColor: C.sep },
+  findRef: { fontSize: 12, color: C.accent, textAlign: 'right' },
   barBtn: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
   bar: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 10, backgroundColor: C.bar },
   barTxt: { color: C.on, fontSize: 14 },
