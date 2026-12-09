@@ -221,7 +221,7 @@ function Page({ lines, n, width, height, fit, cur, onAyah, onShare }) {
 }
 
 const Btn = ({ t, on, style }) => <Pressable onPress={safe(on)} style={[st.btn, style]}><Text style={st.btnTxt}>{t}</Text></Pressable>;
-const Ico = ({ n, on, style, size = 24 }) => <Pressable onPress={safe(on)} style={[st.btn, style]}><MaterialIcons name={n} size={size} color={C.on} /></Pressable>;
+const Ico = ({ n, on, style, size = 24, r }) => <Pressable ref={r} onPress={safe(on)} style={[st.btn, style]}><MaterialIcons name={n} size={size} color={C.on} /></Pressable>;
 const Num = ({ label, v, set, max = 999, min = 1, step = 1 }) => (
   <View style={st.field}><Text style={st.rowTxt}>{label}</Text>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -231,28 +231,56 @@ const Num = ({ label, v, set, max = 999, min = 1, step = 1 }) => (
     </View></View>
 );
 
-// First-launch tutorial (also reachable from the settings): [icon set, icon, title, text]
-const TUTORIAL = [
-  ['M', 'menu-book', 'مرحبًا بك في القرآن الكريم يوميًا', 'مصحف المدينة كاملًا. كل صفحة تُحمَّل عند فتحها أول مرة وتبقى محفوظة، ومن «الإعدادات» يمكنك تحميل المصحف كله ليعمل بدون إنترنت. اسحب لتقليب الصفحات، ومن «الفهرس» تنتقل إلى أي سورة. ومن «الإعدادات» أيضًا تبدّل بين «الصفحة كاملة» و«خط كبير».'],
-  ['M', 'check-circle', 'زر «العداد اليومي» والهدف اليومي', 'بعد أن تقرأ الصفحة اضغط زر «العداد اليومي» أعلى اليسار: تُحسب الصفحة من هدفك اليومي. حدّد هدفك (عدد الصفحات في اليوم) من «الإعدادات».'],
-  ['C', 'palm-tree', 'المداومة', 'كل يوم تفتح فيه المصحف يُضاف إلى أيام المداومة المتواصلة. في «الإعدادات» ترى نسبة التزامك بهدفك في آخر ٧ أيام، ويمكنك إضافة ويدجت «المداومة» إلى الشاشة الرئيسية.'],
-  ['M', 'headset', 'الاستماع والحفظ', 'اضغط السماعة أسفل اليسار ليظهر شريط الصوت. اختر الآية بالضغط عليها ثم اضغط زر التشغيل. من الشريط تختار القارئ، وتكرّر الآيات للحفظ، وتغيّر سرعة القراءة. ويستمر الصوت حتى لو أخفيت الشريط.'],
-  ['M', 'bookmark', 'أدوات أخرى', 'زر العلامة في الأعلى يحفظ مكانك. زر «التفسير» يعرض تفسير الصفحة. اضغط مطوّلًا على آية لنشرها. والتنبيهات اليومية تذكّرك بوردك، وتتحكم فيها من «الإعدادات».'],
+// Tutorial on the live app (first launch, and «شرح التطبيق» in the settings): each step points at a button. [button, title, text]
+const TOUR = [
+  [null, 'مرحبًا بك في القرآن الكريم يوميًا', 'جولة سريعة تعرّفك على أزرار التطبيق. اضغط «التالي» للانتقال بين الخطوات.'],
+  ['menu', 'الفهرس', 'قائمة السور: ابحث باسم السورة، أو اكتب رقم الصفحة لتنتقل إليها مباشرة. وفي أولها تجد العلامة.'],
+  ['search', 'البحث في الآيات', 'اكتب كلمة أو جزءًا من آية، فتظهر الآيات وعدد النتائج. اضغط على نتيجة لتفتح صفحتها.'],
+  ['share', 'مشاركة الصفحة', 'يشارك صورة واضحة للصفحة الحالية، فيها الآيات فقط.'],
+  ['counter', 'العداد اليومي', 'بعد أن تقرأ الصفحة اضغطه لتُحسب من هدفك اليومي. الرقم عليه هو عدد صفحات اليوم.'],
+  ['mark', 'العلامة', 'تحفظ مكانك عند الصفحة الحالية، وتجدها في أول «الفهرس». اضغطها مرة أخرى لإزالتها.'],
+  ['menu-book', 'التفسير', 'يعرض التفسير الميسر لآيات الصفحة.'],
+  ['settings', 'الإعدادات', 'شكل الصفحة (الصفحة كاملة أو خط كبير)، واتجاه التقليب، والألوان، والهدف اليومي، والتنبيهات، وتحميل المصحف ليعمل بدون إنترنت.'],
+  [null, 'الصفحة', 'اسحب لتقليب الصفحات. اضغط على آية لتحديدها، واضغط عليها مطوّلًا لمشاركة نصها.'],
+  ['hp', 'السماعة', 'تُظهر شريط الصوت أو تخفيه. ويستمر الصوت حتى لو أخفيت الشريط.'],
+  ['reciter', 'القارئ', 'اضغط لاختيار القارئ أو البحث باسمه.'],
+  ['play', 'التشغيل', 'يبدأ القراءة من الآية المحددة. والزران بجانبه للآية السابقة والتالية.'],
+  ['repeat', 'التكرار', 'لتكرار آية أو مقطع عددًا من المرات تختاره، يساعدك على الحفظ.'],
+  ['speed', 'السرعة', 'يغيّر سرعة القراءة، اضغطه أكثر من مرة.'],
+  [null, 'انتهت الجولة', 'يمكنك إعادتها في أي وقت من «الإعدادات» ثم «شرح التطبيق».'],
 ];
-function Tutorial({ step, setStep, onDone }) {
-  const [set, icon, title, text] = TUTORIAL[step], Icon = set === 'C' ? MaterialCommunityIcons : MaterialIcons, last = step === TUTORIAL.length - 1;
+const AUDIO_STEPS = ['reciter', 'play', 'repeat', 'speed']; // need the audio bar up
+function Tour({ step, setStep, spots, onDone }) {
+  const root = useRef(), [box, setBox] = useState({ height: 0 }), [hole, setHole] = useState(null);
+  const [id, title, text] = TOUR[step], last = step === TOUR.length - 1;
+  useEffect(() => { // measured after the audio bar has had time to slide up
+    setHole(null);
+    const t = setTimeout(() => root.current?.measureInWindow((ox, oy) => spots.current[id]?.measureInWindow((x, y, w, h) => setHole({ x: x - ox - 4, y: y - oy - 4, w: w + 8, h: h + 8 }))), 400);
+    return () => clearTimeout(t);
+  }, [step]);
+  const dim = (style) => <View style={[{ position: 'absolute', backgroundColor: 'rgba(0,0,0,0.65)' }, style]} />;
+  const at = !id ? { top: '30%' } : !hole ? { opacity: 0 } : hole.y > box.height / 2 ? { bottom: box.height - hole.y + 12 } : { top: hole.y + hole.h + 12 }; // the note goes on the side with more room
   return (
-    <SafeAreaProvider><SafeAreaView style={st.modal}><ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, paddingBottom: 40 }}>{/* scrolls on short screens / large system fonts */}
-      <View style={{ alignItems: 'center' }}>
-        <Icon name={icon} size={72} color={C.accent} />
-        <Text style={[st.title, { textAlign: 'center', fontSize: 22, marginTop: 20 }]}>{title}</Text>
-        <Text style={{ fontSize: 17, lineHeight: 30, textAlign: 'center', color: C.text, marginTop: 12 }}>{text}</Text>
-        <Text style={{ color: C.btn2, marginTop: 18 }}>{ar(step + 1)} / {ar(TUTORIAL.length)}</Text>
+    <View ref={root} style={StyleSheet.absoluteFill} onLayout={(e) => setBox(e.nativeEvent.layout)}>
+      {hole ? <>
+        {dim({ left: 0, right: 0, top: 0, height: hole.y })}
+        {dim({ left: 0, right: 0, top: hole.y + hole.h, bottom: 0 })}
+        {dim({ left: 0, width: hole.x, top: hole.y, height: hole.h })}
+        {dim({ left: hole.x + hole.w, right: 0, top: hole.y, height: hole.h })}
+        <View style={[st.tourHole, { left: hole.x, top: hole.y, width: hole.w, height: hole.h }]} />
+      </> : dim(StyleSheet.absoluteFill)}
+      <View style={[st.tour, at]}>
+        <Text style={[st.title, { marginTop: 0 }]}>{title}</Text>
+        <Text style={{ fontSize: 16, lineHeight: 27, color: C.text, textAlign: 'right', marginTop: 6 }}>{text}</Text>
+        <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginTop: 12 }}>
+          <Btn t={last ? 'ابدأ القراءة' : 'التالي'} on={() => (last ? onDone() : setStep(step + 1))} style={{ marginTop: 0 }} />
+          {step > 0 && <Btn t="السابق" on={() => setStep(step - 1)} style={[st.btn2, { marginTop: 0 }]} />}
+          <View style={{ flex: 1 }} />
+          {!last && <Text onPress={onDone} style={{ color: C.accent, fontSize: 14, padding: 6 }}>تخطي</Text>}
+          <Text style={{ color: C.btn2, fontSize: 13 }}>{ar(step + 1)}/{ar(TOUR.length)}</Text>
+        </View>
       </View>
-      <Btn t={last ? 'ابدأ القراءة' : 'التالي'} on={() => (last ? onDone() : setStep(step + 1))} style={{ marginTop: 28 }} />
-      {step > 0 && <Btn t="السابق" on={() => setStep(step - 1)} style={st.btn2} />}
-      {!last && <Btn t="تخطي" on={onDone} style={st.btn2} />}
-    </ScrollView></SafeAreaView></SafeAreaProvider>
+    </View>
   );
 }
 
@@ -278,6 +306,7 @@ function App() {
   const shotRef = useRef();
   const spots = useRef({}); // buttons the tutorial points at
   const spot = (id) => (r) => { spots.current[id] = r; };
+  const tutAudio = useRef(null); // whether the audio bar was up before the tutorial raised it
   applyTheme(cfg.theme);
   const [tut, setTut] = useState(cfg.tutorial ? null : 0); // tutorial step; shown on the first launch
   const [fdl, setFdl] = useState(null); // whole-mushaf font download progress 0..1
@@ -423,6 +452,12 @@ function App() {
   };
   const find = () => { Keyboard.dismiss(); setFound(searchAyahs(sq)); };
   const endFind = () => { setSq(null); setFound(null); };
+  const tourStep = (i) => { // the audio steps raise the audio bar; it goes back as it was when the tour ends
+    if (tutAudio.current == null) tutAudio.current = cfg.audio;
+    if (AUDIO_STEPS.includes(TOUR[i][0]) && !cfg.audio) update({ audio: true });
+    setTut(i);
+  };
+  const endTour = () => { update({ tutorial: true, ...(tutAudio.current != null && { audio: tutAudio.current }) }); tutAudio.current = null; setTut(null); };
   const onAyah = safe((k) => {
     update({ last: k });
     if (status.playing) playFrom(k);
@@ -522,21 +557,21 @@ function App() {
           onShare={(k) => setShare({ from: k, to: k })} />} />
       <Animated.View style={{ height: barH }}>{/* the bar sinks when audio is off; the headphones tab stays */}
         <View style={{ flex: 1, overflow: 'hidden' }}><View style={[st.player, { height: 60 }]}>
-        <Pressable style={[st.rc, { width: 90 * k }]} onPress={() => { setRq(''); setModal('reciter'); }}>
+        <Pressable ref={spot('reciter')} style={[st.rc, { width: 90 * k }]} onPress={() => { setRq(''); setModal('reciter'); }}>
           <Text style={st.rcTxt} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{reciterOf(cfg.reciter).short}</Text><MaterialIcons name="arrow-drop-up" size={20} color={C.on} />
         </Pressable>
         <View style={{ flex: 1, flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 * k }}><>
           <Ico n="skip-next" size={20 * k} style={pb} on={() => skip(-1)} />
-          {wait === 1 ? <Pressable style={[st.btn, pb]} onPress={onPlay}><ActivityIndicator size="small" color={C.on} /></Pressable>
-            : <Ico n={status.playing ? "pause" : "play-arrow"} size={20 * k} style={pb} on={onPlay} />}
+          {wait === 1 ? <Pressable ref={spot('play')} style={[st.btn, pb]} onPress={onPlay}><ActivityIndicator size="small" color={C.on} /></Pressable>
+            : <Ico r={spot('play')} n={status.playing ? "pause" : "play-arrow"} size={20 * k} style={pb} on={onPlay} />}
           <Ico n="skip-previous" size={20 * k} style={pb} on={() => skip(1)} />
-          <Ico n="repeat" size={20 * k} style={pb} on={() => setModal("repeat")} />
-          <Pressable style={[st.btn, pb, st.speed, { minWidth: 40 * k }]} onPress={safe(() => setRate(SPEEDS[(SPEEDS.indexOf(cfg.rate) + 1) % SPEEDS.length]))}>
+          <Ico r={spot('repeat')} n="repeat" size={20 * k} style={pb} on={() => setModal("repeat")} />
+          <Pressable ref={spot('speed')} style={[st.btn, pb, st.speed, { minWidth: 40 * k }]} onPress={safe(() => setRate(SPEEDS[(SPEEDS.indexOf(cfg.rate) + 1) % SPEEDS.length]))}>
             <Text style={[st.btnTxt, { fontSize: 14 }]}>{ar(cfg.rate).replace('.', '٫')}×</Text>
           </Pressable>
         </></View>
         </View></View>
-        <Pressable style={st.hp} onPress={toggleAudio}><MaterialIcons name="headset" size={22} color={C.on} /></Pressable>
+        <Pressable ref={spot('hp')} style={st.hp} onPress={toggleAudio}><MaterialIcons name="headset" size={22} color={C.on} /></Pressable>
         {wait === 2 && <View style={st.aerr}>
           <Text style={{ flex: 1, color: C.red, fontSize: 12, textAlign: 'right' }}>تعذر تشغيل الصوت، تأكد من الاتصال بالإنترنت</Text>
           <Pressable onPress={safe(reload)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, backgroundColor: C.accent }}><Text style={{ color: C.onAccent, fontSize: 12, fontWeight: 'bold' }}>إعادة المحاولة</Text></Pressable>
@@ -598,9 +633,6 @@ function App() {
         </Modal></SafeAreaView></SafeAreaProvider>
       </Modal>
 
-      <Modal visible={tut != null} onRequestClose={() => { update({ tutorial: true }); setTut(null); }}>
-        {tut != null && <Tutorial step={tut} setStep={setTut} onDone={() => { update({ tutorial: true }); setTut(null); }} />}
-      </Modal>
 
       <Modal visible={modal === 'tafsir'} onRequestClose={() => setModal(null)}>
         {modal === 'tafsir' && <Tafsir n={page.current + 1} id={cfg.tafsir} onClose={() => setModal(null)} />}
@@ -709,6 +741,7 @@ function App() {
         <View style={{ flex: 1 }}><MushafLines n={shot} lines={Q.pages[shot - 1]} cur={null} shot onDrawn={onShot} /></View>
         <Text allowFontScaling={false} style={[st.headTxt, { fontSize: 13 * shotScale, lineHeight: 22 * shotScale, textAlign: 'center', marginTop: 10 * shotScale }]}>{ar(shot)}</Text>
       </View>}
+      {tut != null && <Tour step={tut} spots={spots} setStep={tourStep} onDone={endTour} />}
     </SafeAreaView></SafeAreaProvider>
   );
 }
@@ -740,6 +773,8 @@ const makeStyles = (C) => StyleSheet.create({
   top: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 2, borderBottomWidth: 1, borderColor: C.line, backgroundColor: C.bg },
   badge: { position: 'absolute', top: 0, left: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 3, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }, // pages read today
   badgeTxt: { color: C.onAccent, fontSize: 11, fontWeight: 'bold', lineHeight: 16 },
+  tour: { position: 'absolute', left: 16, right: 16, backgroundColor: C.bg, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: C.line }, // the tutorial note
+  tourHole: { position: 'absolute', borderWidth: 2, borderColor: '#FFFFFF', borderRadius: 10 },
   barBtn: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
   bar: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 10, backgroundColor: C.bar },
   barTxt: { color: C.on, fontSize: 14 },
