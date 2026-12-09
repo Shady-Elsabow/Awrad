@@ -127,12 +127,6 @@
 "short": "بصفر"
 },
 {
-"subfolder": "Abdullaah_3awwaad_Al-Juhaynee_128kbps",
-"name": "عبد الله عواد الجهني",
-"bitrate": "جودة ١٢٨",
-"short": "الجهني"
-},
-{
 "subfolder": "aziz_alili_128kbps",
 "name": "عزيز عليلي",
 "bitrate": "جودة ١٢٨",
@@ -187,12 +181,6 @@
 "short": "محمد أيوب"
 },
 {
-"subfolder": "Muhammad_Jibreel_64kbps",
-"name": "محمد جبريل",
-"bitrate": "جودة ٦٤",
-"short": "محمد جبريل"
-},
-{
 "subfolder": "Menshawi_16kbps",
 "name": "محمد صديق المنشاوي",
 "bitrate": "جودة ١٦",
@@ -209,12 +197,6 @@
 "name": "محمد صديق المنشاوي (مرتل)",
 "bitrate": "جودة ١٢٨",
 "short": "المنشاوي"
-},
-{
-"subfolder": "Muhammad_AbdulKareem_128kbps",
-"name": "محمد عبد الكريم",
-"bitrate": "جودة ١٢٨",
-"short": "محمد عبد الكريم"
 },
 {
 "subfolder": "Mohammad_al_Tablaway_64kbps",
