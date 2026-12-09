@@ -2,7 +2,7 @@
 # Usage: python3 scripts/build-timings.py   (add a reciter: put its mp3quran "read" id and folder in RECITERS)
 # Output: { folder: [ per surah: [start of ayah 1, ..., start of the last ayah, end of the last ayah] in ms, or null ] }
 import json, urllib.request, concurrent.futures as cf
-RECITERS = {'abdulaziz-ahmad': 55, 'ahmad-humaid': 137}
+RECITERS = {'abdulaziz-ahmad': 55}  # ahmad-humaid (read 137) was dropped: its MP3s come from other recordings than its timings (Dec 2026)
 CDN = 'https://cdn.mp3quran.net/audio/%s/r1/%03d.mp3'  # must match "url" in reciters.json
 def exists(u):
     try: return urllib.request.urlopen(urllib.request.Request(u, method='HEAD', headers={'User-Agent': 'Mozilla/5.0'}), timeout=60).url == u  # a missing surah redirects to another reciter's file
