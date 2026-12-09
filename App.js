@@ -747,7 +747,7 @@ function App() {
           <Text style={[st.rowTxt, { textAlign: 'right', marginTop: 10 }]}>التزامك بالهدف آخر ٧ أيام</Text>
           <WeekChart read={cfg.read || {}} goal={cfg.goal} />
           <Btn t="إغلاق" on={() => setModal(null)} style={[st.btn2, { marginTop: 24 }]} />
-          <Text style={[st.findRef, { textAlign: 'center', marginTop: 16 }]}>نص البحث في الآيات من مشروع تنزيل tanzil.net</Text>
+          <Text style={[st.findRef, { textAlign: 'center', marginTop: 16, lineHeight: 20 }]}>{'المصادر: نص المصحف وخطوطه والتفسير الميسر من مجمع الملك فهد لطباعة المصحف الشريف (عبر quran.com)\nالتلاوات من everyayah.com و mp3quran.net\nنص البحث في الآيات من مشروع تنزيل tanzil.net'}</Text>
         </ScrollView></SafeAreaView></SafeAreaProvider>
       </Modal>
 
