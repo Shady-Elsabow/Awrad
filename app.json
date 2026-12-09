@@ -10,7 +10,7 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.awrad.quran",
+      "package": "com.quran_kareem_daily",
       "adaptiveIcon": {
         "backgroundColor": "#F4ECD8",
         "foregroundImage": "./assets/android-icon-foreground.png",

@@ -153,7 +153,7 @@ function WeekChart({ read, goal }) {
   );
 }
 
-const APP_LINK = 'https://play.google.com/store/apps/details?id=com.awrad.quran';
+const APP_LINK = 'https://play.google.com/store/apps/details?id=com.quran_kareem_daily';
 // Text of ayah k with tashkeel (from the mushaf lines), without its end-of-ayah number.
 const ayahText = (k) => Q.pages[ALL[k].page].flatMap((l) => (Array.isArray(l) ? l.filter((x) => x[0] === k).map((x) => x[1]) : [])).join(' ').replace(/\s*[٠-٩]+$/, '');
 const shareMessage = (from, to) => {
