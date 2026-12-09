@@ -209,19 +209,11 @@ function Tafsir({ n, id, onClose }) {
   );
 }
 
-function Page({ lines, n, width, height, fit, left, cur, onAyah, onShare, marked, onMark }) {
+function Page({ lines, n, width, height, fit, cur, onAyah, onShare }) {
   const a = ALL[START[n - 1]];
-  const mid = Math.min(Math.max(width / 2, left + 64), width - 56 - 64); // bookmark: page center, unless the counter tab leaves the juz no room there
   return (
     <View style={[st.page, fit && st.pageFit, { width, height }]}>
-      <View style={[st.head, { marginHorizontal: fit ? -6 : -24 }]}>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={[st.headTxt, { marginLeft: left, width: Math.max(0, mid - 16 - left), textAlign: 'center' }]}>الجزء {ar(a.juz)}</Text>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={[st.headTxt, { marginRight: 56, width: Math.max(0, width - mid - 16 - 56), textAlign: 'right' }]}>{Q.surahs[a.s - 1][0]}</Text>
-      </View>
-      {/* bookmark ribbon, like the thread in a printed mushaf */}
-      <Pressable onPress={onMark} hitSlop={12} style={[st.ribbon, { left: mid - (marked ? 20 : 13) }]}>
-        <MaterialIcons name={marked ? 'bookmark' : 'bookmark-border'} size={marked ? 40 : 26} color={marked ? C.red : C.line} />
-      </Pressable>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={st.head}>{Q.surahs[a.s - 1][0]}   •   الجزء {ar(a.juz)}</Text>
       {fit ? <MushafLines n={n} lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} /> : <FlowText lines={lines} top={a.s} cur={cur} onAyah={onAyah} onShare={onShare} />}
       <Text style={[st.num, fit && st.noLine]}>{ar(n)}</Text>
     </View>
@@ -241,11 +233,11 @@ const Num = ({ label, v, set, max = 999, min = 1, step = 1 }) => (
 
 // First-launch tutorial (also reachable from the settings): [icon set, icon, title, text]
 const TUTORIAL = [
-  ['M', 'menu-book', 'مرحبًا بك في القرآن الكريم يوميًا', 'مصحف المدينة كاملًا. كل صفحة تُحمَّل عند فتحها أول مرة وتبقى محفوظة، ومن «الإعدادات» يمكنك تحميل المصحف كله ليعمل بدون إنترنت. اسحب لتقليب الصفحات، ومن «الفهرس» تنتقل إلى أي سورة. ومن «الإعدادات» أيضًا تبدّل بين «الصفحة كاملة» و«خط كبير»، والسهم أعلى اليمين يخفي الشريط العلوي لتأخذ الصفحة الشاشة كلها.'],
-  ['M', 'check-circle', 'زر «العداد اليومي» والهدف اليومي', 'بعد أن تقرأ الصفحة اضغط زر «العداد اليومي» أعلى يسار الصفحة: تُحسب الصفحة من هدفك اليومي. حدّد هدفك (عدد الصفحات في اليوم) من «الإعدادات».'],
+  ['M', 'menu-book', 'مرحبًا بك في القرآن الكريم يوميًا', 'مصحف المدينة كاملًا. كل صفحة تُحمَّل عند فتحها أول مرة وتبقى محفوظة، ومن «الإعدادات» يمكنك تحميل المصحف كله ليعمل بدون إنترنت. اسحب لتقليب الصفحات، ومن «الفهرس» تنتقل إلى أي سورة. ومن «الإعدادات» أيضًا تبدّل بين «الصفحة كاملة» و«خط كبير».'],
+  ['M', 'check-circle', 'زر «العداد اليومي» والهدف اليومي', 'بعد أن تقرأ الصفحة اضغط زر «العداد اليومي» أعلى اليسار: تُحسب الصفحة من هدفك اليومي. حدّد هدفك (عدد الصفحات في اليوم) من «الإعدادات».'],
   ['C', 'palm-tree', 'المداومة', 'كل يوم تفتح فيه المصحف يُضاف إلى أيام المداومة المتواصلة. في «الإعدادات» ترى نسبة التزامك بهدفك في آخر ٧ أيام، ويمكنك إضافة ويدجت «المداومة» إلى الشاشة الرئيسية.'],
   ['M', 'headset', 'الاستماع والحفظ', 'اضغط السماعة أسفل اليسار ليظهر شريط الصوت. اختر الآية بالضغط عليها ثم اضغط زر التشغيل. من الشريط تختار القارئ، وتكرّر الآيات للحفظ، وتغيّر سرعة القراءة. ويستمر الصوت حتى لو أخفيت الشريط.'],
-  ['M', 'bookmark', 'أدوات أخرى', 'علامة الخيط أعلى الصفحة تحفظ مكانك. زر «التفسير» يعرض تفسير الصفحة. اضغط مطوّلًا على آية لنشرها. والتنبيهات اليومية تذكّرك بوردك، وتتحكم فيها من «الإعدادات».'],
+  ['M', 'bookmark', 'أدوات أخرى', 'زر العلامة في الأعلى يحفظ مكانك. زر «التفسير» يعرض تفسير الصفحة. اضغط مطوّلًا على آية لنشرها. والتنبيهات اليومية تذكّرك بوردك، وتتحكم فيها من «الإعدادات».'],
 ];
 function Tutorial({ step, setStep, onDone }) {
   const [set, icon, title, text] = TUTORIAL[step], Icon = set === 'C' ? MaterialCommunityIcons : MaterialIcons, last = step === TUTORIAL.length - 1;
@@ -284,7 +276,8 @@ function App() {
   const [iq, setIq] = useState(''); // what is typed in the index
   const [shot, setShot] = useState(null); // page number being drawn off-screen for the share button
   const shotRef = useRef();
-  const [doneW, setDoneW] = useState(100); // measured width of the counter tab: the page header is laid out around it
+  const spots = useRef({}); // buttons the tutorial points at
+  const spot = (id) => (r) => { spots.current[id] = r; };
   applyTheme(cfg.theme);
   const [tut, setTut] = useState(cfg.tutorial ? null : 0); // tutorial step; shown on the first launch
   const [fdl, setFdl] = useState(null); // whole-mushaf font download progress 0..1
@@ -305,8 +298,6 @@ function App() {
   const pos = timed ? seg : status.currentIndex; // index of the step being read in tracks.current
   const cur = status.trackCount ? tracks.current[pos]?.k : null;
   const barH = useRef(new Animated.Value(cfg.audio ? 60 : 0)).current;
-  const topH = useRef(new Animated.Value(cfg.topBar === false ? 0 : 44)).current; // top bar: hidden/shown by its tab
-  useEffect(() => { Animated.timing(topH, { toValue: cfg.topBar === false ? 0 : 44, duration: 300, useNativeDriver: false }).start(); }, [cfg.topBar]);
   useEffect(() => { if (vert && listH) list.current?.scrollToIndex({ index: page.current, animated: false }); }, [listH]); // vertical pages: a bar opening or closing changes every page's offset
   useEffect(() => { Animated.timing(barH, { toValue: cfg.audio ? 60 : 0, duration: 300, useNativeDriver: false }).start(); }, [cfg.audio]);
   const update = (c) => setCfg((o) => { const n = { ...o, ...c }; saveSettings(n); return n; });
@@ -493,25 +484,20 @@ function App() {
   return (
     <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar barStyle={cfg.theme === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={C.bg} />
-      <Animated.View style={{ height: topH, overflow: 'hidden' }}><View style={[st.bar, { height: 44, alignItems: 'center', gap: 2 }]}>
-        {[['share', '', sharePage], ['search', '', () => setSq('')], ['menu', 'الفهرس', () => { setIq(''); setModal('index'); }], ['menu-book', 'التفسير', () => setModal('tafsir')],
-          ['settings', 'الإعدادات', () => setModal('settings')]].map(([icon, t, on]) => (
-          <Pressable key={icon} style={[st.barBtn, { flexShrink: 1, gap: 6 * k }]} onPress={on}>
-            <MaterialIcons name={icon} size={22 * k} color={C.on} />
-            {!!t && <Text style={[st.barTxt, { flexShrink: 1, fontSize: 14 * k }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{t}</Text>}
-          </Pressable>))}
-      </View></Animated.View>
+      {/* top bar on the page colour: index, search, share on the right; counter, bookmark, tafsir, settings on the left */}
+      <View style={st.top}>
+        {[[['menu', () => { setIq(''); setModal('index'); }], ['search', () => setSq('')], ['share', sharePage]],
+          [['counter', onDone], ['mark', () => update({ bookmark: cfg.bookmark === pg ? null : pg })], ['menu-book', () => setModal('tafsir')], ['settings', () => setModal('settings')]]].map((g, gi) => (
+          <View key={gi} style={{ flexDirection: 'row-reverse' }}>
+            {g.map(([id, on]) => (
+              <Pressable key={id} ref={spot(id)} onPress={safe(on)} hitSlop={4} style={{ padding: 8 * k }}>
+                {id === 'mark' ? <MaterialIcons name={cfg.bookmark === pg ? 'bookmark' : 'bookmark-border'} size={24} color={cfg.bookmark === pg ? C.red : C.accent} />
+                  : <MaterialIcons name={id === 'counter' ? (readToday ? 'check-circle' : 'task-alt') : id} size={24} color={C.accent} />}
+                {id === 'counter' && <View style={st.badge}><Text style={st.badgeTxt} maxFontSizeMultiplier={1}>{ar((cfg.read?.[dayKey()] || []).length)}</Text></View>}
+              </Pressable>))}
+          </View>))}
+      </View>
       <View style={{ zIndex: 3 }}>
-        <Pressable style={st.topTab} onPress={() => update({ topBar: cfg.topBar === false })}>
-          <MaterialIcons name={cfg.topBar === false ? 'keyboard-arrow-down' : 'keyboard-arrow-up'} size={24} color={C.on} />
-        </Pressable>
-        <Pressable style={[st.done, readToday && { backgroundColor: C.accent }]} onPress={onDone} onLayout={(e) => setDoneW(Math.ceil(e.nativeEvent.layout.width))}>
-          <View style={{ minWidth: 15, height: 15, borderRadius: 8, borderWidth: 1.5, borderColor: readToday ? C.onAccent : C.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
-            <Text style={{ color: readToday ? C.onAccent : C.accent, fontSize: 9, fontWeight: 'bold', lineHeight: 12 }}>{ar((cfg.read?.[dayKey()] || []).length)}</Text>
-          </View>
-          <Text style={{ color: readToday ? C.onAccent : C.accent, fontSize: 10, fontWeight: 'bold' }}>العداد اليومي</Text>
-          <MaterialIcons name="add-circle-outline" size={13} color={readToday ? C.onAccent : C.accent} />
-        </Pressable>
         {sq != null && (
           <View style={[st.find, { maxHeight: listH }]}>
             <View style={st.findRow}>
@@ -529,12 +515,11 @@ function App() {
       </View>
       {/* pages turn sideways (right to left) or, by a setting, downwards; the vertical list is built again once its height is known */}
       <FlatList ref={list} data={Q.pages} horizontal={!vert} inverted={!vert} pagingEnabled key={width + cfg.mode + cfg.theme + (vert ? 'v' + (listH > 0) : '')} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
-        keyExtractor={(_, i) => String(i)} initialNumToRender={2} windowSize={3} extraData={[mark, cfg.bookmark, doneW]} initialScrollIndex={page.current}
+        keyExtractor={(_, i) => String(i)} initialNumToRender={2} windowSize={3} extraData={mark} initialScrollIndex={page.current}
         onMomentumScrollEnd={(e) => { page.current = Math.round(vert ? e.nativeEvent.contentOffset.y / listH : e.nativeEvent.contentOffset.x / width); visit(page.current); }}
         getItemLayout={(_, i) => ({ length: vert ? listH : width, offset: (vert ? listH : width) * i, index: i })}
-        renderItem={({ item, index: i }) => <Page lines={item} n={i + 1} width={width} left={doneW + 10} height={listH || undefined} fit={cfg.mode === 'normal'} cur={mark} onAyah={onAyah}
-          onShare={(k) => setShare({ from: k, to: k })}
-          marked={cfg.bookmark === i} onMark={() => update({ bookmark: cfg.bookmark === i ? null : i })} />} />
+        renderItem={({ item, index: i }) => <Page lines={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={mark} onAyah={onAyah}
+          onShare={(k) => setShare({ from: k, to: k })} />} />
       <Animated.View style={{ height: barH }}>{/* the bar sinks when audio is off; the headphones tab stays */}
         <View style={{ flex: 1, overflow: 'hidden' }}><View style={[st.player, { height: 60 }]}>
         <Pressable style={[st.rc, { width: 90 * k }]} onPress={() => { setRq(''); setModal('reciter'); }}>
@@ -732,7 +717,7 @@ const makeStyles = (C) => StyleSheet.create({
   page: { paddingHorizontal: 24, paddingVertical: 16 },
   pageFit: { paddingHorizontal: 6, paddingVertical: 4 },
   noLine: { borderTopWidth: 0, borderBottomWidth: 0 },
-  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }, // juz | bookmark (page center) | surah, between the two top tabs
+  head: { fontFamily: F, fontSize: 14, lineHeight: 24, color: C.title, textAlign: 'center', marginBottom: 8 }, // surah • juz, over the page text
   headTxt: { fontFamily: F, fontSize: 12, lineHeight: 20, color: C.title },
   surah: { fontFamily: F, textAlign: 'center', color: C.title }, // name of a surah that starts mid-page (the page header names the first one)
   qline: { fontFamily: 'Hafs', color: C.text, writingDirection: 'rtl' },
@@ -740,9 +725,6 @@ const makeStyles = (C) => StyleSheet.create({
   hl: { backgroundColor: C.hl },
   num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: C.accent, borderTopWidth: 1, borderColor: C.line },
   more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: C.barA, borderRadius: 20, padding: 4 },
-  ribbon: { position: 'absolute', top: 0, zIndex: 2 },
-  done: { position: 'absolute', left: 8, top: 0, flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 5, height: 24, backgroundColor: C.soft, borderWidth: 1.5, borderTopWidth: 0, borderColor: C.accent, borderBottomLeftRadius: 12, borderBottomRightRadius: 12 }, // tab hanging down from the top bar
-  topTab: { position: 'absolute', right: 8, top: 0, width: 44, height: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bar, borderBottomLeftRadius: 12, borderBottomRightRadius: 12 }, // stays when the top bar is hidden
   aerr: { position: 'absolute', left: 60, right: 8, top: -44, minHeight: 38, flexDirection: 'row-reverse', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, borderWidth: 1, borderColor: C.red, backgroundColor: C.redSoft }, // "audio failed" note above the audio bar
   hp: { position: 'absolute', left: 8, top: -32, width: 44, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bar, borderTopLeftRadius: 12, borderTopRightRadius: 12 }, // tab sticking up from the bar
   rc: { flexDirection: 'row-reverse', alignItems: 'center', width: 90 }, // reciter name, bottom-right corner: opens the picker
@@ -755,6 +737,9 @@ const makeStyles = (C) => StyleSheet.create({
   findCount: { fontSize: 13, fontWeight: 'bold', color: C.accent, textAlign: 'right', padding: 10 },
   findItem: { paddingVertical: 8, paddingHorizontal: 14, borderTopWidth: 1, borderColor: C.sep },
   findRef: { fontSize: 12, color: C.accent, textAlign: 'right' },
+  top: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 2, borderBottomWidth: 1, borderColor: C.line, backgroundColor: C.bg },
+  badge: { position: 'absolute', top: 0, left: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 3, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }, // pages read today
+  badgeTxt: { color: C.onAccent, fontSize: 11, fontWeight: 'bold', lineHeight: 16 },
   barBtn: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
   bar: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 10, backgroundColor: C.bar },
   barTxt: { color: C.on, fontSize: 14 },
