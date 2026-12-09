@@ -247,10 +247,11 @@
 "short": "البنا"
 },
 {
-"subfolder": "Mustafa_Ismail_48kbps",
+"subfolder": "mustafa-ismail",
 "name": "مصطفى إسماعيل",
-"bitrate": "جودة ٤٨",
-"short": "مصطفى إسماعيل"
+"bitrate": "جودة ٩٦",
+"short": "مصطفى إسماعيل",
+"url": "https://cdn.mp3quran.net/audio/mustafa-ismail/r2/"
 },
 {
 "subfolder": "Nasser_Alqatami_128kbps",
