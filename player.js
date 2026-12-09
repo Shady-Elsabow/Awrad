@@ -64,13 +64,15 @@ export async function startPlaylist(pl, tracks, title) {
 }
 
 
-// Download a whole recitation (6236 ayah files, or the reciter's surah files), 4 at a time. Skips files already on disk.
+// Download a whole recitation (6236 ayah files, or the reciter's surah files), 4 at a time. Skips files already on disk,
+// so after a pause it goes on from where it stopped.
 export async function downloadAll(folder, onProgress, cancelled) {
   const d = dir(folder); d.create({ idempotent: true, intermediates: true });
   const base = surahUrl(folder);
-  const jobs = base ? Q.surahs.map((_, i) => i + 1).filter((s) => hasSurah(folder, s)).map((s) => [pad(s) + '.mp3', base + pad(s) + '.mp3'])
+  const files = base ? Q.surahs.map((_, i) => i + 1).filter((s) => hasSurah(folder, s)).map((s) => [pad(s) + '.mp3', base + pad(s) + '.mp3'])
     : ALL.map((x) => [name(x.s, x.a), ayahUrl(folder, x.s, x.a)]);
-  const total = jobs.length; let done = 0;
+  const jobs = files.filter(([file]) => !new File(d, file).exists), total = files.length; // a resumed download starts where it stopped
+  let done = total - jobs.length; onProgress(done / total);
   const worker = async () => {
     while (jobs.length && !cancelled()) {
       const [file, url] = jobs.shift();

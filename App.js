@@ -1,5 +1,5 @@
 import { Component, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
+import { ActivityIndicator, Alert, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
@@ -220,6 +220,21 @@ function Page({ lines, n, width, height, fit, cur, onAyah, onShare }) {
   );
 }
 
+// Progress ring without an SVG library: each half of the circle is a half-coloured ring turning inside a half-width window.
+function Ring({ p, size = 34, w = 3, color, children }) {
+  const half = (left, deg) => (
+    <View style={{ position: 'absolute', top: 0, left: left ? 0 : size / 2, width: size / 2, height: size, overflow: 'hidden' }}>
+      <View style={{ position: 'absolute', top: 0, left: left ? 0 : -size / 2, width: size, height: size, borderRadius: size / 2, borderWidth: w, borderColor: 'transparent',
+        ...(left ? { borderBottomColor: color, borderLeftColor: color } : { borderTopColor: color, borderRightColor: color }), transform: [{ rotate: `${deg}deg` }] }} />
+    </View>);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: w, borderColor: C.line }} />
+      {half(false, -135 + 360 * Math.min(p, 0.5))}{half(true, -135 + 360 * Math.max(0, p - 0.5))}
+      {children}
+    </View>);
+}
+
 const Btn = ({ t, on, style }) => <Pressable onPress={safe(on)} style={[st.btn, style]}><Text style={st.btnTxt}>{t}</Text></Pressable>;
 const Ico = ({ n, on, style, size = 24, r }) => <Pressable ref={r} onPress={safe(on)} style={[st.btn, style]}><MaterialIcons name={n} size={size} color={C.on} /></Pressable>;
 const Num = ({ label, v, set, max = 999, min = 1, step = 1 }) => (
@@ -294,7 +309,11 @@ function App() {
   const [modal, setModal] = useState(null); // 'index' | 'settings' | 'repeat'
   const [cfg, setCfg] = useState(() => { const c = { ...DEFAULT, ...loadSettings() }; return RECITERS.some((r) => r.subfolder === c.reciter) ? c : { ...c, reciter: DEFAULT.reciter }; });
   const [rep, setRep] = useState({ fs: 1, fa: 1, ts: 1, ta: 7, ayah: 1, range: 1 });
-  const [dl, setDl] = useState(null); // download progress 0..1
+  // Reciter downloads, one at a time in the order they were asked for. cfg.dlp keeps how far each started one got
+  // (it survives a pause or closing the app); cfg.downloaded marks the finished ones.
+  const [queue, setQueue] = useState([]); // folders waiting; the first one is downloading
+  const [prog, setProg] = useState({}); // live progress 0..1 of the one downloading
+  const running = useRef(null);
   const [listH, setListH] = useState(0);
   const vert = cfg.turn === 'v'; // pages turn downwards instead of sideways
   const [rq, setRq] = useState(''); // reciter search text
@@ -442,6 +461,19 @@ function App() {
     if (status.trackCount && t.length) start(toTracks(cfg.reciter, t));
   }), [cfg.reciter]);
 
+  useEffect(() => {
+    const f = queue[0];
+    if (!f || running.current) return;
+    running.current = f; cancel.current = false;
+    let pc = -1, ok = false;
+    downloadAll(f, (x) => {
+      setProg((o) => ({ ...o, [f]: x }));
+      if (Math.floor(x * 100) !== pc) { pc = Math.floor(x * 100); setCfg((o) => { const n = { ...o, dlp: { ...o.dlp, [f]: x } }; saveSettings(n); return n; }); }
+    }, () => cancel.current)
+      .then((r) => { ok = r; if (r) setCfg((o) => { const dlp = { ...o.dlp }; delete dlp[f]; const n = { ...o, dlp, downloaded: { ...o.downloaded, [f]: true } }; saveSettings(n); return n; }); })
+      .catch((e) => { console.warn(e); ok = true; alert('توقف التحميل، تأكد من الاتصال بالإنترنت ثم اضغط «كمّل»'); })
+      .finally(() => { running.current = null; setQueue((q) => (ok ? q.filter((x) => x !== f) : [...q])); }); // paused: already out of the queue
+  }, [queue]);
   if (!loaded) return null;
   const go = safe((p) => { setModal(null); page.current = p - 1; visit(p - 1); list.current.scrollToIndex({ index: p - 1, animated: false }); });
   // Tapping an ayah selects it. It never starts audio: while the reciter is reading it moves him to that ayah,
@@ -507,13 +539,22 @@ function App() {
     catch { alert('فشل التحميل، تأكد من الاتصال بالإنترنت'); }
     setFdl(null);
   };
-  const download = async () => {
-    cancel.current = false; setDl(0);
-    try {
-      const ok = await downloadAll(cfg.reciter, setDl, () => cancel.current);
-      if (ok) update({ downloaded: { ...cfg.downloaded, [cfg.reciter]: true } });
-    } catch { alert('فشل التحميل، تأكد من الاتصال بالإنترنت'); }
-    setDl(null);
+  const getReciter = (f) => { if (!queue.includes(f)) { setQueue((q) => [...q, f]); if (cfg.dlp?.[f] == null) update({ dlp: { ...cfg.dlp, [f]: 0 } }); } };
+  const pauseReciter = (f) => { setQueue((q) => q.filter((x) => x !== f)); if (running.current === f) cancel.current = true; };
+  const clearReciter = (r) => Alert.alert('مسح التحميل', `مسح صوت ${r.name} من الموبايل؟`, [{ text: 'إلغاء', style: 'cancel' }, { text: 'مسح', style: 'destructive', onPress: () => {
+    deleteDownload(r.subfolder); const d = { ...cfg.downloaded }; delete d[r.subfolder]; update({ downloaded: d });
+  } }]);
+  const started = (f) => cfg.downloaded[f] || cfg.dlp?.[f] != null;
+  const byName = (a, b) => a.name.localeCompare(b.name, 'ar');
+  const reciterList = rq ? searchReciters(RECITERS, rq) : [...RECITERS.filter((r) => started(r.subfolder)).sort(byName), ...RECITERS.filter((r) => !started(r.subfolder))]; // downloaded (or started) first
+  const dlControl = (r) => { // download / pause / continue / clear, beside each reciter's name
+    const f = r.subfolder, on = queue.includes(f), p = prog[f] ?? cfg.dlp?.[f] ?? 0;
+    if (cfg.downloaded[f]) return <Pressable onPress={() => clearReciter(r)} hitSlop={8} style={st.dlClear}><Text style={{ color: C.red, fontSize: 13 }}>مسح</Text></Pressable>;
+    if (!on && cfg.dlp?.[f] == null) return <Pressable onPress={() => getReciter(f)} hitSlop={8} style={{ padding: 4 }}><MaterialIcons name="file-download" size={26} color={C.accent} /></Pressable>;
+    return (
+      <Pressable onPress={() => (on ? pauseReciter(f) : getReciter(f))} hitSlop={8}>
+        <Ring p={p} color={on && queue[0] !== f ? C.btn2 : C.accent}><MaterialIcons name={on ? 'pause' : 'play-arrow'} size={18} color={C.accent} /></Ring>
+      </Pressable>);
   };
 
   return (
@@ -715,20 +756,16 @@ function App() {
           <Pressable style={st.popup} onPress={() => {}}>
           <View style={{ padding: 12 }}>
             <Text style={[st.title, { marginTop: 0 }]}>اختيار القارئ</Text>
-            {cfg.downloaded[cfg.reciter]
-              ? <Btn t="✓ محمّل — حذف التحميل" style={st.btn2} on={() => { deleteDownload(cfg.reciter); const d = { ...cfg.downloaded }; delete d[cfg.reciter]; update({ downloaded: d }); }} />
-              : dl == null ? <Btn t="تحميل المصحف كامل بصوت هذا القارئ" on={download} />
-                : <Btn t={`جاري التحميل ${ar(Math.floor(dl * 100))}٪ — إلغاء`} style={st.btn2} on={() => { cancel.current = true; }} />}
             <TextInput style={[st.input, { width: '100%', textAlign: 'right', marginTop: 8 }]} placeholder="ابحث باسم القارئ" placeholderTextColor={C.btn2} value={rq} onChangeText={setRq} />
           </View>
           {/* typing ranks the reciters by similarity to the text, best first */}
-          <FlatList key={rq ? 'search' : 'all'} data={searchReciters(RECITERS, rq)} keyExtractor={(r) => r.subfolder} keyboardShouldPersistTaps="handled"
-            initialScrollIndex={rq ? 0 : Math.max(0, RECITERS.findIndex((r) => r.subfolder === cfg.reciter) - 3)}
+          <FlatList key={rq ? 'search' : 'all'} data={reciterList} extraData={[queue, prog]} keyExtractor={(r) => r.subfolder} keyboardShouldPersistTaps="handled"
+            initialScrollIndex={rq ? 0 : Math.max(0, reciterList.findIndex((r) => r.subfolder === cfg.reciter) - 3)}
             ListEmptyComponent={<Text style={[st.rowTxt, { textAlign: 'center', padding: 16 }]}>لا يوجد قارئ بهذا الاسم</Text>}
             getItemLayout={(_, i) => ({ length: 52, offset: 52 * i, index: i })}
             renderItem={({ item: r }) => (
-              <Pressable onPress={() => { if (dl == null) { update({ reciter: r.subfolder }); setModal(null); } }} style={[st.prow, { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' }, r.subfolder === cfg.reciter && { backgroundColor: C.soft }]}>
-                <Text style={[st.rowTxt, { flex: 1, textAlign: 'right' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{r.name}</Text>{cfg.downloaded[r.subfolder] && <Text style={st.rowTxt}>✓</Text>}
+              <Pressable onPress={() => { update({ reciter: r.subfolder }); setModal(null); }} style={[st.prow, { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', gap: 8 }, r.subfolder === cfg.reciter && { backgroundColor: C.soft }]}>
+                <Text style={[st.rowTxt, { flex: 1, textAlign: 'right' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{r.name}</Text>{dlControl(r)}
               </Pressable>)} />
           </Pressable>
         </Pressable>
@@ -792,6 +829,7 @@ const makeStyles = (C) => StyleSheet.create({
   pickTxt: { fontSize: 17, color: C.title, borderWidth: 1, borderColor: C.line, borderRadius: 6, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: C.field, color: C.text, minWidth: 150, textAlign: 'center' },
   dim: { flex: 1, backgroundColor: C.dim, justifyContent: 'center', alignItems: 'center' },
   popup: { width: '80%', height: '70%', backgroundColor: C.bg, borderRadius: 12, overflow: 'hidden' },
+  dlClear: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, borderWidth: 1, borderColor: C.red },
   prow: { height: 52, justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: 16, borderBottomWidth: 1, borderColor: C.sep },
   row: { flexDirection: 'row-reverse', justifyContent: 'space-between', padding: 14, borderBottomWidth: 1, borderColor: C.sep },
   rowTxt: { fontSize: 17, color: C.text }, // system font: clear for names and lists
