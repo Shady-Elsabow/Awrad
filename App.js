@@ -482,7 +482,7 @@ function App() {
     const p = parseInt(iq.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), 10);
     if (p >= 1 && p <= Q.pages.length) go(p); else alert(`اكتب رقم صفحة من ١ إلى ${ar(Q.pages.length)}`);
   };
-  const find = () => { Keyboard.dismiss(); setFound(searchAyahs(sq)); };
+  const find = () => { Keyboard.dismiss(); setFound(searchAyahs(sq)); }; // the results already come while typing; «بحث» only puts the keyboard away
   const endFind = () => { setSq(null); setFound(null); };
   const tourStep = (i) => { // the audio steps raise the audio bar; it goes back as it was when the tour ends
     if (tutAudio.current == null) tutAudio.current = cfg.audio;
@@ -577,7 +577,7 @@ function App() {
         {sq != null && (
           <View style={[st.find, { maxHeight: listH }]}>
             <View style={st.findRow}>
-              <TextInput autoFocus style={[st.input, { flex: 1, textAlign: 'right' }]} placeholder="كلمة أو جزء من آية" placeholderTextColor={C.btn2} value={sq} onChangeText={setSq} returnKeyType="search" onSubmitEditing={find} />
+              <TextInput autoFocus style={[st.input, { flex: 1, textAlign: 'right' }]} placeholder="كلمة أو جزء من آية" placeholderTextColor={C.btn2} value={sq} onChangeText={(t) => { setSq(t); setFound(t.trim().length > 1 ? searchAyahs(t) : null); }} returnKeyType="search" onSubmitEditing={find} />
               <Text style={st.findBtn} onPress={find}>بحث</Text>
               <Text style={st.findBtn} onPress={endFind}>إلغاء</Text>
             </View>
