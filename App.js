@@ -337,7 +337,8 @@ function App() {
   const cont = useRef(null); // set while playing surah by surah (not a repeat range)
   const list = useRef();
   const page = useRef(cfg.last != null ? ALL[cfg.last]?.page ?? 0 : 0); // opens on the last ayah
-  const pl = useAudioPlaylist();
+  const [gen, setGen] = useState(0);
+  const pl = useAudioPlaylist({ updateInterval: 500 + gen % 2 }); // gen: makes a new native player after an error (see failAt)
   const status = useAudioPlaylistStatus(pl);
   // Surah-file reciters (see player.js): the playlist holds whole surahs, so the step being read (seg) is tracked here.
   const [seg, setSeg] = useState(0);
@@ -404,12 +405,20 @@ function App() {
     const a = setTimeout(() => setWait((w) => w || 1), 500), b = setTimeout(() => setWait(2), 10000);
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [want, going, loading, wait]);
+  // A file that fails to load (network) leaves the Android player dead: expo-audio never prepares it again, so play
+  // did nothing until the app was restarted. On an error a new player is made and the retry message shows at once;
+  // failAt = the step to go on from.
+  const failAt = useRef(null);
+  useEffect(() => {
+    const sub = pl.addListener('playlistStatusUpdate', (s) => { if (!s.error) return; failAt.current = tracks.current[0]?.t1 != null ? segR.current : s.currentIndex; setGen((g) => g + 1); setWait(2); });
+    return () => sub.remove();
+  }, [pl]);
   const ask = () => { setWant(true); setWait(1); };
   const stop = () => { pl.pause(); pl.clear(); tracks.current = []; cont.current = null; setWant(false); };
   const start = (t) => { // load and play the tracks t
     clearTimeout(timer.current);
     if (!t.length) { stop(); return alert('هذه السورة غير متوفرة بصوت هذا القارئ'); }
-    tracks.current = t; segR.current = 0; setSeg(0); hold.current = Infinity; ask();
+    tracks.current = t; failAt.current = null; segR.current = 0; setSeg(0); hold.current = Infinity; ask();
     startPlaylist(pl, t, Q.surahs[ALL[t[0].k].s - 1][0]).then(() => { pl.playbackRate = cfg.rate; }).catch((e) => console.warn(e)).finally(() => { hold.current = Date.now() + 400; });
   };
   const play = (from, to, ayahRep, rangeRep) => start(toTracks(cfg.reciter, buildSteps(from, to, ayahRep, rangeRep)));
@@ -496,11 +505,11 @@ function App() {
     else if (status.trackCount) stop();
   });
   const reload = () => { // load again from the step being read (retry after the audio failed to come)
-    const t = tracks.current.slice(pos).filter((x) => !x.b);
+    const t = tracks.current.slice(failAt.current ?? pos).filter((x) => !x.b);
     if (t.length) start(toTracks(cfg.reciter, t)); else playFrom(cfg.last ?? START[page.current]);
   };
   const onPlay = safe(() => {
-    if (wait === 2) return reload();
+    if (wait === 2 || failAt.current != null) return reload();
     if (status.playing || wait) { pl.pause(); return setWant(false); } // also cancels a loading that takes too long
     if (status.trackCount) { pl.play(); ask(); } else playFrom(ALL[cfg.last]?.page === page.current ? cfg.last : START[page.current]);
   });
