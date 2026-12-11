@@ -74,7 +74,7 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
         if (l === 'b') return <Text key={i} allowFontScaling={false} numberOfLines={1} style={[st.qline, { fontSize: fs * 0.85, textAlign: 'center' }]}>{BASMALA}</Text>;
         if (typeof l === 'string') return +l.slice(1) === top ? null : <Text key={i} allowFontScaling={false} style={[st.surah, { fontSize: fs * 0.7, lineHeight: fs * 1.5 }]}>{Q.surahs[+l.slice(1) - 1][0]}</Text>;
         return (
-          <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: Math.min(fs, avail / widths[i]), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, marginVertical: first ? fs * 0.3 : 0 }}>
+          <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: Math.min(fs, avail / widths[i]), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingVertical: fs * 0.25, marginVertical: (first ? fs * 0.3 : 0) - fs * 0.25 }}>{/* padding: Android clips tall marks at the view edge */}
             {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{(j ? ' ' : '') + t}</Text>)}
           </Text>
         );
