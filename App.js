@@ -25,7 +25,7 @@ const COUNT = Q.surahs.map((_, i) => ALL.filter((x) => x.s === i + 1).length);
 const SURAHS = Q.surahs.map(([name, p], i) => ({ name, p, i, short: '', subfolder: String(i + 1) })); // in the shape the name search takes
 const START = Q.pages.map((_, i) => ALL.findIndex((x) => x.page === i)); // first ayah index of each page
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
-const DEFAULT = { theme: 'light', times: DEFAULT_TIMES, tafsir: 16, reminders: true, goal: 2, streak: 0, read: {}, rate: 1, audio: false, mode: 'comfort', reciter: 'Husary_64kbps', downloaded: {} };
+const DEFAULT = { theme: 'light', times: DEFAULT_TIMES, tafsir: 16, reminders: true, goal: 2, streak: 0, read: {}, rate: 1, audio: true, mode: 'normal', reciter: 'Husary_64kbps', downloaded: {} };
 const reciterOf = (f) => RECITERS.find((r) => r.subfolder === f) || RECITERS[0];
 // Errors are swallowed (logged only) so nothing ever closes the app.
 const safe = (fn) => (...a) => { try { const r = fn(...a); r?.catch?.((e) => console.warn(e)); return r; } catch (e) { console.warn(e); } };
@@ -573,7 +573,7 @@ function App() {
               </Pressable>))}
           </View>))}
       </View>
-      <View style={{ zIndex: 3 }}>
+      <View style={{ flex: 1 }}>{/* holds the search panel too: Android scrolls it only inside its parent's bounds */}
         {sq != null && (
           <View style={[st.find, { maxHeight: listH }]}>
             <View style={st.findRow}>
@@ -588,7 +588,6 @@ function App() {
                 <Text style={st.findRef}>{Q.surahs[ALL[i].s - 1][0]} - آية {ar(ALL[i].a)} - صفحة {ar(ALL[i].page + 1)}</Text>
               </Pressable>)} />}
           </View>)}
-      </View>
       {/* pages turn sideways (right to left) or, by a setting, downwards; the vertical list is built again once its height is known */}
       <FlatList ref={list} data={Q.pages} horizontal={!vert} inverted={!vert} pagingEnabled key={width + cfg.mode + cfg.theme + (vert ? 'v' + (listH > 0) : '')} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
         keyExtractor={(_, i) => String(i)} initialNumToRender={2} windowSize={3} extraData={mark} initialScrollIndex={page.current}
@@ -596,6 +595,7 @@ function App() {
         getItemLayout={(_, i) => ({ length: vert ? listH : width, offset: (vert ? listH : width) * i, index: i })}
         renderItem={({ item, index: i }) => <Page lines={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={mark} onAyah={onAyah}
           onShare={(k) => setShare({ from: k, to: k })} />} />
+      </View>
       <Animated.View style={{ height: barH }}>{/* the bar sinks when audio is off; the headphones tab stays */}
         <View style={{ flex: 1, overflow: 'hidden' }}><View style={[st.player, { height: 60 }]}>
         <Pressable ref={spot('reciter')} style={[st.rc, { width: 90 * k }]} onPress={() => { setRq(''); setModal('reciter'); }}>
