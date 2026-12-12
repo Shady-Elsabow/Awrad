@@ -1,5 +1,5 @@
 import { Component, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
+import { ActivityIndicator, Alert, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
@@ -43,11 +43,6 @@ class Recover extends Component { // re-mounts the UI after a render error inste
 const Text = (p) => <RNText maxFontSizeMultiplier={1.25} {...p} />;
 const TextInput = (p) => <RNTextInput maxFontSizeMultiplier={1.25} {...p} />;
 
-// Android 9 and older shape the digits of Arabic text backwards (HarfBuzz before 2.0), so the Hafs font's ayah-number
-// ligatures came out reversed (103 as 301). There the digits are stored reversed.
-const OLD = Platform.OS === 'android' && Platform.Version < 29;
-const hn = (t) => (OLD ? t.replace(/[٠-٩]{2,}/g, (d) => [...d].reverse().join('')) : t);
-if (OLD) Q.pages.forEach((pg) => pg.forEach((l) => Array.isArray(l) && l.forEach((x) => { x[1] = hn(x[1]); })));
 const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
 
 // Normal mode: the 15 lines of the Madina mushaf, each line stretched to the full width.
@@ -121,7 +116,10 @@ function FlowText({ lines, top, cur, onAyah, onShare }) {
             {g.s && g.s !== top && <Text style={[st.surah, { fontSize: 16 }]}>{Q.surahs[g.s - 1][0]}</Text>}
             {g.s && g.s !== 1 && g.s !== 9 && <Text maxFontSizeMultiplier={0} style={[st.qline, st.flow, { textAlign: 'center' }]}>{BASMALA}</Text>}
             <Text maxFontSizeMultiplier={0} style={[st.qline, st.flow]} onLayout={(e) => { lay.current[i] = { ...lay.current[i], ty: e.nativeEvent.layout.y, th: e.nativeEvent.layout.height }; setMeasured((n) => n + 1); }}>
-              {g.items.map(({ k, t }) => <Text key={k} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{t.replace(/ (\S+)$/, '\u00A0$1') + ' '}</Text>)}
+              {g.items.map(({ k, t }) => { // the ayah number: plain digits between ornate brackets. The Hafs font's own number ornament comes out reversed on Android 9 and older
+                const [x, num] = t.split(/ (?=[٠-٩]+$)/);
+                return <Text key={k} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{x}{num && <Text style={st.anum}>{`\u00A0﴿${num}﴾`}</Text>} </Text>;
+              })}
             </Text>
           </View>
         ))}
@@ -205,7 +203,7 @@ function Tafsir({ n, id, onClose }) {
         {!rows && !err && <Text style={[st.rowTxt, { textAlign: 'center' }]}>جاري تحميل التفسير…</Text>}
         {rows?.map((g) => (
           <View key={g.ks[0]} style={{ marginBottom: 18 }}>
-            <Text style={[st.qline, { fontSize: 21, lineHeight: 44, textAlign: 'right', color: C.title }]}>{g.ks.map((k) => `${ayahText(k)} ${hn(ar(ALL[k].a))}`).join(' ')}</Text>
+            <Text style={[st.qline, { fontSize: 21, lineHeight: 44, textAlign: 'right', color: C.title }]}>{g.ks.map((k) => <Text key={k}>{ayahText(k)}<Text style={st.anum}>{` ﴿${ar(ALL[k].a)}﴾ `}</Text></Text>)}</Text>
             <Text maxFontSizeMultiplier={0} style={{ fontSize: 17, lineHeight: 30, textAlign: 'right', color: C.text, writingDirection: 'rtl' }}>{g.text}</Text>
           </View>
         ))}
@@ -805,6 +803,7 @@ const makeStyles = (C) => StyleSheet.create({
   headTxt: { fontFamily: F, fontSize: 12, lineHeight: 20, color: C.title },
   surah: { fontFamily: F, textAlign: 'center', color: C.title }, // name of a surah that starts mid-page (the page header names the first one)
   qline: { fontFamily: 'Hafs', color: C.text, writingDirection: 'rtl' },
+  anum: { fontFamily: F, fontSize: 18, color: C.title },
   flow: { fontSize: 24, lineHeight: 52, textAlign: 'center' },
   hl: { backgroundColor: C.hl },
   num: { fontFamily: F, fontSize: 16, paddingVertical: 4, textAlign: 'center', color: C.accent, borderTopWidth: 1, borderColor: C.line },
