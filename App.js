@@ -1,5 +1,5 @@
 import { Component, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
@@ -43,6 +43,11 @@ class Recover extends Component { // re-mounts the UI after a render error inste
 const Text = (p) => <RNText maxFontSizeMultiplier={1.25} {...p} />;
 const TextInput = (p) => <RNTextInput maxFontSizeMultiplier={1.25} {...p} />;
 
+// Android 9 and older shape the digits of Arabic text backwards (HarfBuzz before 2.0), so the Hafs font's ayah-number
+// ligatures came out reversed (103 as 301). There the digits are stored reversed.
+const OLD = Platform.OS === 'android' && Platform.Version < 29;
+const hn = (t) => (OLD ? t.replace(/[٠-٩]{2,}/g, (d) => [...d].reverse().join('')) : t);
+if (OLD) Q.pages.forEach((pg) => pg.forEach((l) => Array.isArray(l) && l.forEach((x) => { x[1] = hn(x[1]); })));
 const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
 
 // Normal mode: the 15 lines of the Madina mushaf, each line stretched to the full width.
@@ -200,7 +205,7 @@ function Tafsir({ n, id, onClose }) {
         {!rows && !err && <Text style={[st.rowTxt, { textAlign: 'center' }]}>جاري تحميل التفسير…</Text>}
         {rows?.map((g) => (
           <View key={g.ks[0]} style={{ marginBottom: 18 }}>
-            <Text style={[st.qline, { fontSize: 21, lineHeight: 44, textAlign: 'right', color: C.title }]}>{g.ks.map((k) => `${ayahText(k)} ${ar(ALL[k].a)}`).join(' ')}</Text>
+            <Text style={[st.qline, { fontSize: 21, lineHeight: 44, textAlign: 'right', color: C.title }]}>{g.ks.map((k) => `${ayahText(k)} ${hn(ar(ALL[k].a))}`).join(' ')}</Text>
             <Text maxFontSizeMultiplier={0} style={{ fontSize: 17, lineHeight: 30, textAlign: 'right', color: C.text, writingDirection: 'rtl' }}>{g.text}</Text>
           </View>
         ))}
@@ -235,14 +240,14 @@ function Ring({ p, size = 34, w = 3, color, children }) {
     </View>);
 }
 
-const Btn = ({ t, on, style }) => <Pressable onPress={safe(on)} style={[st.btn, style]}><Text style={st.btnTxt}>{t}</Text></Pressable>;
+const Btn = ({ t, on, style, sel }) => <Pressable onPress={safe(on)} style={[st.btn, style, sel === false && st.btn2]}><Text style={st.btnTxt}>{sel ? '✓ ' : ''}{t}</Text></Pressable>; // sel: an option of a toggle, chosen or not
 const Ico = ({ n, on, style, size = 24, r }) => <Pressable ref={r} onPress={safe(on)} style={[st.btn, style]}><MaterialIcons name={n} size={size} color={C.on} /></Pressable>;
-const Num = ({ label, v, set, max = 999, min = 1, step = 1 }) => (
-  <View style={st.field}><Text style={st.rowTxt}>{label}</Text>
+const Num = ({ label, v, set, max = 999, min = 1, step = 1, fmt }) => ( // fmt: shows fmt(v) instead of an input, and the arrows wrap around
+  <View style={st.field}><Text style={[st.rowTxt, { flex: 1, textAlign: 'right' }]}>{label}</Text>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Ico n="keyboard-arrow-down" style={st.step} on={() => set(Math.max(min, v - step))} />
-      <TextInput style={st.input} keyboardType="numeric" value={ar(v)} onChangeText={(x) => set(Math.min(max, parseInt(x.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))) || 0))} />
-      <Ico n="keyboard-arrow-up" style={st.step} on={() => set(Math.min(max, v + step))} />
+      <Ico n="keyboard-arrow-down" style={st.step} on={() => set(fmt ? (v - step + max + step) % (max + step) : Math.max(min, v - step))} />
+      {fmt ? <Text style={st.input}>{fmt(v)}</Text> : <TextInput style={st.input} keyboardType="numeric" value={ar(v)} onChangeText={(x) => set(Math.min(max, parseInt(x.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))) || 0))} />}
+      <Ico n="keyboard-arrow-up" style={st.step} on={() => set(fmt ? (v + step) % (max + step) : Math.min(max, v + step))} />
     </View></View>
 );
 
@@ -307,7 +312,7 @@ function App() {
   const k = Math.min(1, width / 412); // narrow screens: the bars' icons, labels and gaps scale down with the width
   const pb = [st.pbtn, { paddingHorizontal: 9 * k }];
   const [modal, setModal] = useState(null); // 'index' | 'settings' | 'repeat'
-  const [cfg, setCfg] = useState(() => { const c = { ...DEFAULT, ...loadSettings() }; return RECITERS.some((r) => r.subfolder === c.reciter) ? c : { ...c, reciter: DEFAULT.reciter }; });
+  const [cfg, setCfg] = useState(() => { const c = { ...DEFAULT, ...loadSettings() }; c.times = [...c.times].sort((a, b) => a[0] * 60 + a[1] - b[0] * 60 - b[1]); return RECITERS.some((r) => r.subfolder === c.reciter) ? c : { ...c, reciter: DEFAULT.reciter }; });
   const [rep, setRep] = useState({ fs: 1, fa: 1, ts: 1, ta: 7, ayah: 1, range: 1 });
   // Reciter downloads, one at a time in the order they were asked for. cfg.dlp keeps how far each started one got
   // (it survives a pause or closing the app); cfg.downloaded marks the finished ones.
@@ -511,7 +516,7 @@ function App() {
   const onPlay = safe(() => {
     if (wait === 2 || failAt.current != null) return reload();
     if (status.playing || wait) { pl.pause(); return setWant(false); } // also cancels a loading that takes too long
-    if (status.trackCount) { pl.play(); ask(); } else playFrom(ALL[cfg.last]?.page === page.current ? cfg.last : START[page.current]);
+    if (status.trackCount && ALL[cur]?.page === page.current) { pl.play(); ask(); } else playFrom(ALL[cfg.last]?.page === page.current ? cfg.last : START[page.current]);
   });
   const playRange = safe(() => {
     const from = indexOf(rep.fs, rep.fa), to = indexOf(rep.ts, rep.ta);
@@ -631,7 +636,7 @@ function App() {
       <Modal visible={modal === 'index'} onRequestClose={() => setModal(null)}>
         <SafeAreaProvider><SafeAreaView style={st.modal}>
           <View style={{ flexDirection: 'row-reverse', gap: 8, paddingHorizontal: 12 }}>
-            {[['s', 'اسم السورة'], ['p', 'رقم الصفحة']].map(([id, t]) => <Btn key={id} t={t} on={() => { setItab(id); setIq(''); }} style={[{ flex: 1 }, itab !== id && st.btn2]} />)}
+            {[['s', 'اسم السورة'], ['p', 'رقم الصفحة']].map(([id, t]) => <Btn key={id} t={t} on={() => { setItab(id); setIq(''); }} style={{ flex: 1 }} sel={itab === id} />)}
           </View>
           <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, padding: 12 }}>
             <TextInput key={itab} autoFocus={itab === 'p'} style={[st.input, { flex: 1, textAlign: 'right' }]} keyboardType={itab === 'p' ? 'numeric' : 'default'} placeholderTextColor={C.btn2}
@@ -708,18 +713,18 @@ function App() {
           <Btn t="شرح التطبيق" on={() => { setModal(null); setTut(0); }} style={st.btn2} />
           <Text style={st.sub}>المظهر</Text>
           <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
-            <Btn t="فاتح" on={() => update({ theme: 'light' })} style={[{ flex: 1 }, cfg.theme === 'dark' && st.btn2]} />
-            <Btn t="داكن" on={() => update({ theme: 'dark' })} style={[{ flex: 1 }, cfg.theme !== 'dark' && st.btn2]} />
+            <Btn t="فاتح" on={() => update({ theme: 'light' })} style={{ flex: 1 }} sel={cfg.theme !== 'dark'} />
+            <Btn t="داكن" on={() => update({ theme: 'dark' })} style={{ flex: 1 }} sel={cfg.theme === 'dark'} />
           </View>
           <Text style={st.sub}>طريقة العرض</Text>
           <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
-            <Btn t="الصفحة كاملة" on={() => update({ mode: 'normal' })} style={[{ flex: 1 }, cfg.mode !== 'normal' && st.btn2]} />
-            <Btn t="خط كبير" on={() => update({ mode: 'comfort' })} style={[{ flex: 1 }, cfg.mode !== 'comfort' && st.btn2]} />
+            <Btn t="الصفحة كاملة" on={() => update({ mode: 'normal' })} style={{ flex: 1 }} sel={cfg.mode === 'normal'} />
+            <Btn t="خط كبير" on={() => update({ mode: 'comfort' })} style={{ flex: 1 }} sel={cfg.mode === 'comfort'} />
           </View>
           <Text style={st.sub}>اتجاه تقليب الصفحات</Text>
           <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
-            <Btn t="يمين ويسار" on={() => update({ turn: 'h' })} style={[{ flex: 1 }, vert && st.btn2]} />
-            <Btn t="أعلى وأسفل" on={() => update({ turn: 'v' })} style={[{ flex: 1 }, !vert && st.btn2]} />
+            <Btn t="يمين ويسار" on={() => update({ turn: 'h' })} style={{ flex: 1 }} sel={!vert} />
+            <Btn t="أعلى وأسفل" on={() => update({ turn: 'v' })} style={{ flex: 1 }} sel={vert} />
           </View>
           <Text style={st.sub}>المصحف بدون إنترنت</Text>
           {cfg.mushafOffline ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ المصحف كاملًا محمّل على جهازك</Text>
@@ -728,22 +733,22 @@ function App() {
           <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>كل صفحة تفتحها تُحمَّل مرة واحدة وتبقى محفوظة على جهازك. هذا الزر يحمّل الصفحات كلها (نحو ٢١٠ ميجابايت) لتقرأ بدون إنترنت.</Text>
           <Text style={st.sub}>التفسير</Text>
           <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6 }}>
-            {TAFSIRS.map(([id, name]) => <Btn key={id} t={name} on={() => update({ tafsir: id })} style={[{ marginTop: 0, paddingHorizontal: 10 }, cfg.tafsir !== id && st.btn2]} />)}
+            {TAFSIRS.map(([id, name]) => <Btn key={id} t={name} on={() => update({ tafsir: id })} style={{ marginTop: 0, paddingHorizontal: 10 }} sel={cfg.tafsir === id} />)}
           </View>
           <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>الميسر يعمل بدون إنترنت. باقي التفاسير تُحمَّل من الإنترنت، وكل صفحة تفسير تفتحها تبقى محفوظة على جهازك.</Text>
           <Text style={st.sub}>تذكير القراءة</Text>
-          <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>لو فتحت المصحف، باقي تنبيهات اليوم لا تُرسل</Text>
           <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
-            <Btn t="مفعّل" on={() => update({ reminders: true })} style={[{ flex: 1 }, !cfg.reminders && st.btn2]} />
-            <Btn t="متوقف" on={() => update({ reminders: false })} style={[{ flex: 1 }, cfg.reminders && st.btn2]} />
+            <Btn t="مفعّل" on={() => update({ reminders: true })} style={{ flex: 1 }} sel={cfg.reminders} />
+            <Btn t="متوقف" on={() => update({ reminders: false })} style={{ flex: 1 }} sel={!cfg.reminders} />
           </View>
+          <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>لو فتحت المصحف، باقي تنبيهات اليوم لا تُرسل</Text>
           {cfg.reminders && <>
             <Num label="عدد التنبيهات في اليوم" v={cfg.times.length} max={5}
               set={(n) => update({ times: n < cfg.times.length ? cfg.times.slice(0, n) : [...cfg.times, ...Array(n - cfg.times.length).fill([18, 0])] })} />
             {cfg.times.map(([h, m], i) => (
               <View key={i} style={{ marginTop: 4 }}>
-                <Num label={`التنبيه ${ar(i + 1)}: الساعة (٠-٢٣)`} v={h} min={0} max={23} set={(v) => update({ times: cfg.times.map((t, j) => (j === i ? [v, m] : t)) })} />
-                <Num label="الدقيقة" v={m} min={0} max={55} step={5} set={(v) => update({ times: cfg.times.map((t, j) => (j === i ? [h, v] : t)) })} />
+                <Num label={`التنبيه ${ar(i + 1)}: الساعة`} v={h} max={23} fmt={(x) => `${ar(x % 12 || 12)} ${x < 12 ? 'ص' : 'م'}`} set={(v) => update({ times: cfg.times.map((t, j) => (j === i ? [v, m] : t)) })} />
+                <Num label="الدقيقة" v={m} max={55} step={5} fmt={(x) => ar(String(x).padStart(2, '0'))} set={(v) => update({ times: cfg.times.map((t, j) => (j === i ? [h, v] : t)) })} />
               </View>
             ))}
           </>}
