@@ -49,6 +49,12 @@ const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّ
 const median = (xs) => { const v = xs.filter(Boolean).sort((p, q) => p - q); return v[v.length >> 1]; };
 // Full-page mode: the 15 lines of the Madina mushaf, drawn with the page's own font (downloaded on first use, then kept).
 // Until the font is there (or when it cannot be fetched) the page falls back to the large-text view.
+// The name of a surah where it starts, in a frame with ornaments like the mushaf's. h: the frame's height.
+const SurahName = ({ s, h }) => (
+  <View style={[st.sFrame, { height: h }]}><View style={st.sIn} />
+    {['۞', Q.surahs[s - 1][0], '۞'].map((t, i) => <Text key={i} allowFontScaling={false} numberOfLines={1} style={[st.surah, { fontSize: h * 0.46, lineHeight: h - 3 }, i !== 1 && { fontFamily: 'Hafs' }]}>{t}</Text>)}
+  </View>
+);
 function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { // shot: drawn for the shared picture
   const lines = Q.v2[n - 1], name = fontName(n);
   const [box, setBox] = useState(null);
@@ -72,7 +78,7 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
       {!ready && <FlowText lines={flow} top={top} cur={cur} onAyah={onAyah} onShare={onShare} />}
       {ready && fs > 0 && lines.map((l, i) => {
         if (l === 'b') return <Text key={i} allowFontScaling={false} numberOfLines={1} style={[st.qline, { fontSize: fs * 0.85, textAlign: 'center' }]}>{BASMALA}</Text>;
-        if (typeof l === 'string') return +l.slice(1) === top ? null : <Text key={i} allowFontScaling={false} style={[st.surah, { fontSize: fs * 0.7, lineHeight: fs * 1.5 }]}>{Q.surahs[+l.slice(1) - 1][0]}</Text>;
+        if (typeof l === 'string') return +l.slice(1) === top ? null : <SurahName key={i} s={+l.slice(1)} h={fs * 1.5} />;
         return (
           <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: Math.min(fs, avail / widths[i]), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingVertical: fs * 0.25, marginVertical: (first ? fs * 0.3 : 0) - fs * 0.25 }}>{/* padding: Android clips tall marks at the view edge */}
             {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{(j ? ' ' : '') + t}</Text>)}
@@ -113,7 +119,7 @@ function FlowText({ lines, top, cur, onAyah, onShare }) {
         onContentSizeChange={(w, h) => { view.current.c = h; check(); }}>
         {groups.map((g, i) => (
           <View key={i} onLayout={(e) => { lay.current[i] = { ...lay.current[i], gy: e.nativeEvent.layout.y }; setMeasured((n) => n + 1); }}>
-            {g.s && g.s !== top && <Text style={[st.surah, { fontSize: 16 }]}>{Q.surahs[g.s - 1][0]}</Text>}
+            {g.s && g.s !== top && <SurahName s={g.s} h={42} />}
             {g.s && g.s !== 1 && g.s !== 9 && <Text maxFontSizeMultiplier={0} style={[st.qline, st.flow, { textAlign: 'center' }]}>{BASMALA}</Text>}
             <Text maxFontSizeMultiplier={0} style={[st.qline, st.flow]} onLayout={(e) => { lay.current[i] = { ...lay.current[i], ty: e.nativeEvent.layout.y, th: e.nativeEvent.layout.height }; setMeasured((n) => n + 1); }}>
               {g.items.map(({ k, t }) => { // the ayah number: plain digits between ornate brackets. The Hafs font's own number ornament comes out reversed on Android 9 and older
@@ -801,7 +807,9 @@ const makeStyles = (C) => StyleSheet.create({
   noLine: { borderTopWidth: 0, borderBottomWidth: 0 },
   head: { fontFamily: F, fontSize: 14, lineHeight: 24, color: C.title, textAlign: 'center', marginBottom: 8 }, // surah • juz, over the page text
   headTxt: { fontFamily: F, fontSize: 12, lineHeight: 20, color: C.title },
-  surah: { fontFamily: F, textAlign: 'center', color: C.title }, // name of a surah that starts mid-page (the page header names the first one)
+  surah: { fontFamily: F, textAlign: 'center', color: C.title },
+  sFrame: { alignSelf: 'center', width: '94%', flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, borderWidth: 1.5, borderColor: C.title, borderRadius: 8, backgroundColor: C.soft },
+  sIn: { position: 'absolute', top: 2, bottom: 2, left: 2, right: 2, borderWidth: 1, borderColor: C.line, borderRadius: 5 }, // the frame's inner line
   qline: { fontFamily: 'Hafs', color: C.text, writingDirection: 'rtl' },
   anum: { fontFamily: F, fontSize: 18, color: C.title },
   flow: { fontSize: 24, lineHeight: 52, textAlign: 'center' },
