@@ -102,12 +102,6 @@
 "short": "عبد الباسط"
 },
 {
-"subfolder": "Abdurrahmaan_As-Sudais_64kbps",
-"name": "عبد الرحمن بن عبد العزيز السديس",
-"bitrate": "جودة ٦٤",
-"short": "السديس"
-},
-{
 "subfolder": "abdulaziz-ahmad",
 "name": "عبد العزيز الأحمد",
 "bitrate": "جودة ١٩٢",
@@ -264,11 +258,5 @@
 "name": "ياسين الجزائري (ورش)",
 "bitrate": "جودة ٦٤",
 "short": "ياسين الجزائري ورش"
-},
-{
-"subfolder": "Alafasy_64kbps",
-"name": "مشاري راشد العفاسي",
-"bitrate": "جودة ٦٤",
-"short": "العفاسي"
 }
 ]
