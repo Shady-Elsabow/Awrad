@@ -55,7 +55,7 @@ const SurahName = ({ s, h }) => { // h: the height of the line it takes in the p
   const [H, setH] = useState(h || 0);
   return (
     <ImageBackground source={C === THEMES.dark ? FRAME.dark : FRAME.light} resizeMode="stretch" style={[st.sFrame, { height: H || 1 }]} onLayout={(e) => !h && setH(e.nativeEvent.layout.width / 9)}>
-      {H > 0 && <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: 'SuraNames', fontSize: H * 0.9, lineHeight: H, color: C.title, textAlign: 'center' }}>{'surah' + String(s).padStart(3, '0')}</Text>}
+      {H > 0 && <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={{ maxWidth: '44%', fontFamily: 'SuraNames', fontSize: H * 0.72, lineHeight: H, color: C.title, textAlign: 'center' }}>{String.fromCharCode(parseInt('e' + String(s).padStart(3, '0'), 16)) + ' \ue000'}</Text>}
     </ImageBackground>
   );
 };
@@ -315,7 +315,7 @@ function Tour({ step, setStep, spots, onDone }) {
 export default function Root() { return <Recover><App /></Recover>; }
 
 function App() {
-  const [loaded] = useFonts({ AmiriQuran_400Regular, Hafs: require('./assets/fonts/UthmanicHafs.ttf'), SuraNames: require('./assets/fonts/sura_names.ttf') }); // SuraNames: calligraphic surah names (King Fahd Complex, via quran.com): "surah001" draws «سورة الفاتحة»
+  const [loaded] = useFonts({ AmiriQuran_400Regular, Hafs: require('./assets/fonts/UthmanicHafs.ttf'), SuraNames: require('./assets/fonts/sura_names.ttf') }); // SuraNames: calligraphic surah names (King Fahd Complex, via quran.com): U+E000 is «سورة», U+E001 «الفاتحة» … U+E114 «الناس» (the surah number read as hex)
   const { width, height: winH } = useWindowDimensions();
   const k = Math.min(1, width / 412); // narrow screens: the bars' icons, labels and gaps scale down with the width
   const pb = [st.pbtn, { paddingHorizontal: 9 * k }];
