@@ -1,5 +1,5 @@
 import { Component, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
+import { ActivityIndicator, Alert, ImageBackground, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
@@ -50,10 +50,11 @@ const median = (xs) => { const v = xs.filter(Boolean).sort((p, q) => p - q); ret
 // Full-page mode: the 15 lines of the Madina mushaf, drawn with the page's own font (downloaded on first use, then kept).
 // Until the font is there (or when it cannot be fetched) the page falls back to the large-text view.
 // The name of a surah where it starts, in a frame with ornaments like the mushaf's. h: the frame's height.
+const FRAME = { light: require('./assets/surah-frame-light.png'), dark: require('./assets/surah-frame-dark.png') }; // made by scripts/surah-frame.js
 const SurahName = ({ s, h }) => (
-  <View style={[st.sFrame, { height: h }]}><View style={st.sIn} />
-    {['۞', Q.surahs[s - 1][0], '۞'].map((t, i) => <Text key={i} allowFontScaling={false} numberOfLines={1} style={[st.surah, { fontSize: h * 0.46, lineHeight: h - 3 }, i !== 1 && { fontFamily: 'Hafs' }]}>{t}</Text>)}
-  </View>
+  <ImageBackground source={C === THEMES.dark ? FRAME.dark : FRAME.light} resizeMode="stretch" style={[st.sFrame, { height: h }]}>
+    <Text allowFontScaling={false} numberOfLines={1} style={[st.surah, { fontSize: h * 0.48, lineHeight: h }]}>{Q.surahs[s - 1][0]}</Text>
+  </ImageBackground>
 );
 function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { // shot: drawn for the shared picture
   const lines = Q.v2[n - 1], name = fontName(n);
@@ -808,8 +809,7 @@ const makeStyles = (C) => StyleSheet.create({
   head: { fontFamily: F, fontSize: 14, lineHeight: 24, color: C.title, textAlign: 'center', marginBottom: 8 }, // surah • juz, over the page text
   headTxt: { fontFamily: F, fontSize: 12, lineHeight: 20, color: C.title },
   surah: { fontFamily: F, textAlign: 'center', color: C.title },
-  sFrame: { alignSelf: 'center', width: '94%', flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, borderWidth: 1.5, borderColor: C.title, borderRadius: 8, backgroundColor: C.soft },
-  sIn: { position: 'absolute', top: 2, bottom: 2, left: 2, right: 2, borderWidth: 1, borderColor: C.line, borderRadius: 5 }, // the frame's inner line
+  sFrame: { alignSelf: 'center', width: '94%', alignItems: 'center', justifyContent: 'center' },
   qline: { fontFamily: 'Hafs', color: C.text, writingDirection: 'rtl' },
   anum: { fontFamily: F, fontSize: 18, color: C.title },
   flow: { fontSize: 24, lineHeight: 52, textAlign: 'center' },
