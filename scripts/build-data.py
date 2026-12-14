@@ -35,7 +35,7 @@ for k, (s, a, pg, _) in enumerate(ayahs):
     if a == 1: pages[pg] += [f'h{s}'] + (['b'] if s not in (1, 9) else [])
     pages[pg].append([[k, hafs[f'{s}:{a}']]])
 clean = lambda t: re.sub('[ً-ٰٟۖ-ۭ]', '', t.replace('آ', 'آ')).replace('ٱ', 'ا').replace('ـ', '')  # plain name, no tashkeel
-surahs = [[clean(s['name']), next(x[2] + 1 for x in ayahs if x[0] == s['number']), s['name']] for s in tz]  # name, first page, name with tashkeel
+surahs = [[clean(s['name']), next(x[2] + 1 for x in ayahs if x[0] == s['number'])] for s in tz]
 json.dump({'surahs': surahs, 'ayahs': ayahs, 'pages': pages, 'v2': v2}, open('quran.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 L = [l for p in v2 for l in p]
 print(len(ayahs), 'ayahs;', sum(1 for l in L if isinstance(l, str) and l[0] == 'h'), 'headers;', sum(1 for l in L if l == 'b'), 'basmalas;', min(len(p) for p in pages), 'min ayah items per page')
