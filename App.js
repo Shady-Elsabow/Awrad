@@ -55,7 +55,7 @@ const SurahName = ({ s, h }) => { // h: the height of the line it takes in the p
   const [H, setH] = useState(h || 0);
   return (
     <ImageBackground source={C === THEMES.dark ? FRAME.dark : FRAME.light} resizeMode="stretch" style={[st.sFrame, { height: H || 1 }]} onLayout={(e) => !h && setH(e.nativeEvent.layout.width / 9)}>
-      {H > 0 && <Text allowFontScaling={false} numberOfLines={1} style={[st.qline, { fontSize: H * 0.62, lineHeight: H, color: C.title, textAlign: 'center' }]}>{Q.surahs[s - 1][0]}</Text>}
+      {H > 0 && <Text allowFontScaling={false} numberOfLines={1} style={[st.qline, { fontSize: H * 0.55, lineHeight: H, color: C.title, textAlign: 'center' }]}>{Q.surahs[s - 1][2]}</Text>}
     </ImageBackground>
   );
 };
