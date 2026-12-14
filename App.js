@@ -51,11 +51,16 @@ const median = (xs) => { const v = xs.filter(Boolean).sort((p, q) => p - q); ret
 // Until the font is there (or when it cannot be fetched) the page falls back to the large-text view.
 // The name of a surah where it starts, in a frame with ornaments like the mushaf's. h: the frame's height.
 const FRAME = { light: require('./assets/surah-frame-light.png'), dark: require('./assets/surah-frame-dark.png') }; // made by scripts/surah-frame.js
+const SN = require('./sura-names.json'); // [advance, left bearing] of each name glyph (1024 units/em); «سورة» (U+E000) is 1209 wide with ~8 to spare on its right
 const SurahName = ({ s, h }) => { // h: the height of the line it takes in the page; without h, the frame's own shape (width / 9)
-  const [H, setH] = useState(h || 0);
+  const [w, setW] = useState(0);
+  const [adv, lsb] = SN[s - 1], H = h || w / 9;
+  const fs = w && Math.min(H * 0.72, (w * 0.4 * 1024) / (adv + 1209 - lsb - 8)); // the name's ink: at most 40% of the frame's width
   return (
-    <ImageBackground source={C === THEMES.dark ? FRAME.dark : FRAME.light} resizeMode="stretch" style={[st.sFrame, { height: H || 1 }]} onLayout={(e) => !h && setH(e.nativeEvent.layout.width / 9)}>
-      {H > 0 && <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={{ maxWidth: '44%', fontFamily: 'SuraNames', fontSize: H * 0.72, lineHeight: H, color: C.title, textAlign: 'center' }}>{String.fromCharCode(parseInt('e' + String(s).padStart(3, '0'), 16)) + ' \ue000'}</Text>}
+    <ImageBackground source={C === THEMES.dark ? FRAME.dark : FRAME.light} resizeMode="stretch" style={[st.sFrame, { height: H || 1 }]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      {fs > 0 && <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: 'SuraNames', fontSize: fs, lineHeight: H, color: C.title, transform: [{ translateX: (-(lsb - 8) / 2048) * fs }] }}>
+        {String.fromCharCode(parseInt('e' + String(s).padStart(3, '0'), 16)) + '\ue000'}{/* ink centred: the name glyph's blank left side is taken out */}
+      </Text>}
     </ImageBackground>
   );
 };
