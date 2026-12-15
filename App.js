@@ -64,31 +64,36 @@ const juzName = (n) => (n === 20 ? 'العشرون' : n === 30 ? 'الثلاثو
 // The page header, as in the printed mushaf: juz and hizb (with the quarter the page starts in) on the right, the surah on the left.
 const PageHead = ({ n }) => {
   const [w, setW] = useState(0);
-  const a = ALL[START[n - 1]], q = Q.rub[n - 1], H = w / 10, part = ['', 'ربع', 'نصف', 'ثلاثة أرباع'][(q - 1) % 4];
+  const a = ALL[START[n - 1]], q = Q.qs.filter((k) => k <= START[n - 1]).length, H = w / 10, part = ['', 'ربع', 'نصف', 'ثلاثة أرباع'][(q - 1) % 4];
   const t = (size, x) => <Text allowFontScaling={false} style={{ fontFamily: F, fontSize: H * size, lineHeight: H * size * 1.5, color: C.title, textAlign: 'center' }}>{x}</Text>;
   return (
     <ImageBackground source={C === THEMES.dark ? HEAD.dark : HEAD.light} resizeMode="stretch" imageStyle={{ width: '100%' }} onLayout={(e) => setW(e.nativeEvent.layout.width)}
-      style={{ alignSelf: 'center', width: '96%', height: H || 1, marginBottom: 6, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: H * 1.1 }}>
-      {w > 0 && <>
+      style={{ alignSelf: 'center', width: '96%', height: H || 1, marginBottom: 6 }}>{/* no padding here: Android sizes the picture to the padded width */}
+      {w > 0 && <View style={{ flex: 1, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: H * 1.1 }}>
         <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: H * 0.25, transform: [{ translateY: -H * 0.09 }] }}>{/* Amiri sits low in its line */}
-          {t(0.36, `الجزء ${juzName(a.juz)}`)}
+          {t(0.34, `الجزء ${juzName(a.juz)}`)}
           <View style={{ width: 1, height: H * 0.45, backgroundColor: C.title }} />
-          <View>{t(0.36, `الحزب ${ar(Math.ceil(q / 4))}`)}{part ? <View style={{ position: 'absolute', right: 0, top: -H * 0.06 }}>{t(0.2, part)}</View> : null}</View>{/* the quarter, small over «الحزب» */}
+          {t(0.34, `${part ? part + ' ' : ''}الحزب ${ar(Math.ceil(q / 4))}`)}
         </View>
-        <View style={{ flexDirection: 'row' }}>{[parseInt('e' + String(a.s).padStart(3, '0'), 16), 0xe000].map((c) => <Text key={c} allowFontScaling={false} style={{ fontFamily: 'SuraNames', fontSize: H * 0.62, lineHeight: H, color: C.title }}>{String.fromCharCode(c)}</Text>)}</View>
-      </>}
+        <SuraTitle s={a.s} fs={H * 0.62} H={H} />
+      </View>}
     </ImageBackground>
   );
 };
-const SN = require('./sura-names.json'); // [advance, left bearing] of each name glyph (1024 units/em); «سورة» (U+E000) is 1209 wide with ~8 to spare on its right
+const SN = require('./sura-names.json'); // [advance, left bearing, k] of each name glyph (1024 units/em); «سورة» (U+E000) is 1209 wide with ~8 to spare on its right
+// «سورة» then the name, two glyphs side by side; «سورة» at k x the size so its strokes match the name's (scripts/sura-names.py)
+const SuraTitle = ({ s, fs, H }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+    {[[parseInt('e' + String(s).padStart(3, '0'), 16), 1], [0xe000, SN[s - 1][2]]].map(([c, k]) => <Text key={c} allowFontScaling={false} style={{ fontFamily: 'SuraNames', fontSize: fs * k, lineHeight: H, color: C.title }}>{String.fromCharCode(c)}</Text>)}
+  </View>);
 const SurahName = ({ s, h }) => { // h: the height of the line it takes in the page; without h, the frame's own shape (width / 9)
   const [w, setW] = useState(0);
-  const [adv, lsb] = SN[s - 1], H = h || w / 9;
-  const fs = w && Math.min(H * 0.72, (w * 0.4 * 1024) / (adv + 1209 - lsb - 8)); // the name's ink: at most 40% of the frame's width
+  const [adv, lsb, k] = SN[s - 1], H = h || w / 9;
+  const fs = w && Math.min(H * 0.72, (w * 0.4 * 1024) / (adv + 1209 * k - lsb - 8)); // the name's ink: at most 40% of the frame's width
   return (
     <ImageBackground source={C === THEMES.dark ? FRAME.dark : FRAME.light} resizeMode="stretch" imageStyle={{ width: '100%' }} style={[st.sFrame, { height: H || 1 }]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-      {fs > 0 && <View style={{ flexDirection: 'row', transform: [{ translateX: (-(lsb - 8) / 2048) * fs }] }}>{/* two words side by side, not one string: the order and the centre then do not depend on how the phone lays out the text; the name glyph's blank left side is taken out of the centring */}
-        {[parseInt('e' + String(s).padStart(3, '0'), 16), 0xe000].map((c) => <Text key={c} allowFontScaling={false} style={{ fontFamily: 'SuraNames', fontSize: fs, lineHeight: H, color: C.title }}>{String.fromCharCode(c)}</Text>)}
+      {fs > 0 && <View style={{ transform: [{ translateX: (-(lsb - 8) / 2048) * fs }] }}>{/* two words side by side, not one string: the order and the centre then do not depend on how the phone lays out the text; the name glyph's blank left side is taken out of the centring */}
+        <SuraTitle s={s} fs={fs} H={H} />
       </View>}
     </ImageBackground>
   );
@@ -256,21 +261,23 @@ function Tafsir({ n, id, onClose }) {
   );
 }
 
-// «مصحف مصر» page: the picture, fitted to the room, with a tap box over each ayah (tap: select, long press: share).
+// «مصحف مصر» page: the lines inside the picture's frame (CROP, in pixels of the 800 x 1100 picture), as large as fits
+// without stretching, with a tap box over each ayah (tap: select, long press: share).
 // Dark theme: the picture's colours are inverted (hue kept), so the page is dark with light text.
+const CROP = { x: 92, y: 84, w: 614, h: 933 };
 function PicPage({ n, cur, onAyah, onShare, onDrawn }) {
   const [uri, setUri] = useState(null), [box, setBox] = useState(null), [failed, setFailed] = useState(false), [round, setRound] = useState(0);
   useEffect(() => { let live = true; setFailed(false); MASR.pagePic(n).then((u) => live && setUri(u)).catch((e) => { console.warn(e); if (live) setFailed(true); }); return () => { live = false; }; }, [n, round]);
-  const sc = box && Math.min(box.w / 800, box.h / 1100), w = sc * 800, h = sc * 1100, u = (v, d) => (v * d) / 1000;
+  const sc = box && Math.min(box.w / CROP.w, box.h / CROP.h), w = sc * 800, h = sc * 1100, u = (v, d) => (v * d) / 1000;
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       {!uri && <Text style={{ textAlign: 'center', fontSize: 12, color: failed ? C.red : C.btn2 }}>{failed ? 'تعذر تحميل الصفحة، تأكد من الاتصال بالإنترنت' : 'جاري تحميل الصفحة…'}</Text>}
       {!uri && failed && <Pressable onPress={() => setRound(round + 1)} style={{ marginTop: 6, paddingHorizontal: 14, paddingVertical: 4, borderRadius: 12, backgroundColor: C.accent }}><Text style={{ color: C.onAccent, fontSize: 12, fontWeight: 'bold' }}>إعادة المحاولة</Text></Pressable>}
-      {uri && box && <View style={{ width: w, height: h }}>
+      {uri && box && <View style={{ width: CROP.w * sc, height: CROP.h * sc, overflow: 'hidden' }}><View style={{ position: 'absolute', left: -CROP.x * sc, top: -CROP.y * sc, width: w, height: h }}>
         <View style={{ filter: C === THEMES.dark ? 'invert(1) hue-rotate(180deg)' : undefined }}><Image source={{ uri }} style={{ width: w, height: h }} onLoad={onDrawn} /></View>
         {MASR.BOXES[n - 1].map(([k, x, y, bw, bh], i) => <Pressable key={i} onPress={() => onAyah?.(k)} onLongPress={() => onShare?.(k)}
           style={{ position: 'absolute', left: u(x, w), top: u(y, h), width: u(bw, w), height: u(bh, h), backgroundColor: k === cur ? C.hl + '99' : undefined }} />)}
-      </View>}
+      </View></View>}
     </View>
   );
 }
@@ -278,11 +285,10 @@ function PicPage({ n, cur, onAyah, onShare, onDrawn }) {
 const flowLines = (n) => { const out = []; for (let k = START[n - 1]; k < (START[n] ?? ALL.length); k++) { if (ALL[k].a === 1) out.push('h' + ALL[k].s); out.push([[k, `${ayahText(k)} ${ar(ALL[k].a)}`]]); } return out; };
 
 function Page({ lines, n, width, height, fit, cur, onAyah, onShare }) {
-  if (masr && fit) return <View style={[st.page, st.pageFit, { width, height }]}><PicPage n={n} cur={cur} onAyah={onAyah} onShare={onShare} /></View>; // the picture has its own header and number
   return (
     <View style={[st.page, fit && st.pageFit, { width, height }]}>
-      {!masr && <PageHead n={n} />}
-      {fit ? <MushafLines n={n} lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} /> : <FlowText lines={masr ? flowLines(n) : lines} cur={cur} onAyah={onAyah} onShare={onShare} />}
+      <PageHead n={n} />
+      {fit && masr ? <PicPage n={n} cur={cur} onAyah={onAyah} onShare={onShare} /> : fit ? <MushafLines n={n} lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} /> : <FlowText lines={masr ? flowLines(n) : lines} cur={cur} onAyah={onAyah} onShare={onShare} />}
       <Text style={[st.num, fit && st.noLine]}>{ar(n)}</Text>
     </View>
   );
@@ -883,10 +889,9 @@ function App() {
       </Modal>
       {shot && <View ref={shotRef} collapsable={false} testID="shot" pointerEvents="none"
         style={{ position: 'absolute', top: 0, left: -width * shotScale - 100, width: width * shotScale, height: winH * shotScale, backgroundColor: C.bg, paddingHorizontal: width * shotScale * 0.03, paddingVertical: winH * shotScale * 0.045 }}>
-        {masr ? <PicPage n={shot} cur={null} onDrawn={onShot} /> : <>
         <PageHead n={shot} />
-        <View style={{ flex: 1 }}><MushafLines n={shot} lines={Q.pages[shot - 1]} cur={null} shot onDrawn={onShot} /></View>
-        <Text allowFontScaling={false} style={[st.headTxt, { fontSize: 13 * shotScale, lineHeight: 22 * shotScale, textAlign: 'center', marginTop: 10 * shotScale }]}>{ar(shot)}</Text></>}
+        <View style={{ flex: 1 }}>{masr ? <PicPage n={shot} cur={null} onDrawn={onShot} /> : <MushafLines n={shot} lines={Q.pages[shot - 1]} cur={null} shot onDrawn={onShot} />}</View>
+        <Text allowFontScaling={false} style={[st.headTxt, { fontSize: 13 * shotScale, lineHeight: 22 * shotScale, textAlign: 'center', marginTop: 10 * shotScale }]}>{ar(shot)}</Text>
       </View>}
       {tut != null && <Tour step={tut} spots={spots} setStep={tourStep} onDone={endTour} />}
     </SafeAreaView></SafeAreaProvider>

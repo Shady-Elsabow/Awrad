@@ -36,8 +36,8 @@ for k, (s, a, pg, _) in enumerate(ayahs):
     pages[pg].append([[k, hafs[f'{s}:{a}']]])
 clean = lambda t: re.sub('[ً-ٰٟۖ-ۭ]', '', t.replace('آ', 'آ')).replace('ٱ', 'ا').replace('ـ', '')  # plain name, no tashkeel
 surahs = [[clean(s['name']), next(x[2] + 1 for x in ayahs if x[0] == s['number'])] for s in tz]
-rub = [a['hizbQuarter'] for s in tz for a in s['ayahs']]  # quarter of a hizb (1-240) at the top of each page
-rub = [rub[next(k for k, x in enumerate(ayahs) if x[2] == p)] for p in range(604)]
-json.dump({'surahs': surahs, 'ayahs': ayahs, 'pages': pages, 'v2': v2, 'rub': rub}, open('quran.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+rub = [a['hizbQuarter'] for s in tz for a in s['ayahs']]
+qs = [k for k in range(len(rub)) if k == 0 or rub[k] != rub[k - 1]]  # first ayah of each quarter of a hizb (240): a page's quarter is how many start at or before its first ayah
+json.dump({'surahs': surahs, 'ayahs': ayahs, 'pages': pages, 'v2': v2, 'qs': qs}, open('quran.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 L = [l for p in v2 for l in p]
 print(len(ayahs), 'ayahs;', sum(1 for l in L if isinstance(l, str) and l[0] == 'h'), 'headers;', sum(1 for l in L if l == 'b'), 'basmalas;', min(len(p) for p in pages), 'min ayah items per page')
