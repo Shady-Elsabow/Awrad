@@ -2,8 +2,8 @@
 // Run: node scripts/surah-frame.js assets
 const { chromium } = require('playwright');
 const T = {
-  light: { out: '#E6E7CF', line: '#234834', panel: '#2F5D45', orn: '#F4ECD8', cart: '#E6EEDF', acc: '#A3B79F' },
-  dark: { out: '#1B2620', line: '#3E5446', panel: '#1F3529', orn: '#7FA98D', cart: '#16211B', acc: '#3E5446' },
+  light: { out: '#E6E7CF', line: '#234834', panel: '#2F5D45', orn: '#F4ECD8', cart: '#E6EEDF', acc: '#A3B79F', head: '#EDE3C9' },
+  dark: { out: '#1B2620', line: '#3E5446', panel: '#1F3529', orn: '#7FA98D', cart: '#16211B', acc: '#3E5446', head: '#1B2620' },
 };
 const leaf = (x, y, a, l, w) => `<path transform="translate(${x},${y}) rotate(${a})" d="M0,0 C${l * .3},${-w} ${l * .75},${-w} ${l},0 C${l * .75},${w} ${l * .3},${w} 0,0Z" fill="O"/><path transform="translate(${x},${y}) rotate(${a})" d="M${l * .15},0 L${l * .8},0" stroke="P" stroke-width="2"/>`;
 const quad = [ // one quarter of a panel's ornament, from the medallion's centre outwards (y up is negative)
@@ -24,11 +24,18 @@ const svg = (c) => `<svg xmlns="http://www.w3.org/2000/svg" width="1800" height=
   ${(panel(250) + `<g transform="translate(1800,0) scale(-1,1)">${panel(250)}</g>`).replace(/"O"/g, `"${c.orn}"`).replace(/"P"/g, `"${c.panel}"`).replace(/"A"/g, `"${c.acc}"`)}
   <path d="${cart}" fill="none" stroke="${c.orn}" stroke-width="14"/><path d="${cart}" fill="none" stroke="${c.panel}" stroke-width="7"/>
   <path d="${cart}" fill="${c.cart}" stroke="${c.line}" stroke-width="2.5"/></svg>`;
+// The page header: a bar with pointed ends and a small rosette at each end (1800 x 180).
+const head = (c) => { const d = 'M10,90 C34,90 40,66 62,58 C84,50 76,22 116,22 L1684,22 C1724,22 1716,50 1738,58 C1760,66 1766,90 1790,90 C1766,90 1760,114 1738,122 C1716,130 1724,158 1684,158 L116,158 C76,158 84,130 62,122 C40,114 34,90 10,90Z';
+  const ros = (x) => `<g transform="translate(${x},90)">${[...Array(6)].map((_, i) => `<ellipse rx="7" ry="15" transform="rotate(${i * 60}) translate(0,-11)" fill="${c.panel}"/>`).join('')}<circle r="6" fill="${c.orn}"/></g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="180" viewBox="0 0 1800 180"><path d="${d}" fill="none" stroke="${c.line}" stroke-width="12"/><path d="${d}" fill="${c.head}" stroke="${c.head}" stroke-width="6"/>
+    <path d="${d}" fill="none" stroke="${c.acc}" stroke-width="2" transform="translate(900,90) scale(0.985,0.84) translate(-900,-90)"/>${ros(70)}${ros(1730)}</svg>`; };
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1800, height: 200 } });
   for (const [n, c] of Object.entries(T)) {
     await p.setContent(`<body style="margin:0">${svg(c)}</body>`);
     await (await p.$('svg')).screenshot({ path: `${process.argv[2]}/surah-frame-${n}.png`, omitBackground: true });
+    await p.setContent(`<body style="margin:0">${head(c)}</body>`);
+    await (await p.$('svg')).screenshot({ path: `${process.argv[2]}/page-head-${n}.png`, omitBackground: true });
   }
   await b.close();
 })();

@@ -52,6 +52,28 @@ const median = (xs) => { const v = xs.filter(Boolean).sort((p, q) => p - q); ret
 // The name of a surah where it starts, in a frame with ornaments like the mushaf's. h: the frame's height.
 const FRAME = { light: require('./assets/surah-frame-light.png'), dark: require('./assets/surah-frame-dark.png') }; // made by scripts/surah-frame.js
 // imageStyle: ImageBackground gives the picture the frame's width again (96%, of the frame itself), which drew it short and off to the left on Android
+const HEAD = { light: require('./assets/page-head-light.png'), dark: require('./assets/page-head-dark.png') };
+const ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر'];
+const juzName = (n) => (n === 20 ? 'العشرون' : n === 30 ? 'الثلاثون' : (n % 10 === 1 && n > 1 ? 'الحادي' : ORD[(n - 1) % 10]) + (n > 20 ? ' والعشرون' : n > 10 ? ' عشر' : ''));
+// The page header, as in the printed mushaf: juz and hizb (with the quarter the page starts in) on the right, the surah on the left.
+const PageHead = ({ n }) => {
+  const [w, setW] = useState(0);
+  const a = ALL[START[n - 1]], q = Q.rub[n - 1], H = w / 10, part = ['', 'ربع', 'نصف', 'ثلاثة أرباع'][(q - 1) % 4];
+  const t = (size, x) => <Text allowFontScaling={false} style={{ fontFamily: F, fontSize: H * size, lineHeight: H * size * 1.5, color: C.title, textAlign: 'center' }}>{x}</Text>;
+  return (
+    <ImageBackground source={C === THEMES.dark ? HEAD.dark : HEAD.light} resizeMode="stretch" imageStyle={{ width: '100%' }} onLayout={(e) => setW(e.nativeEvent.layout.width)}
+      style={{ alignSelf: 'center', width: '96%', height: H || 1, marginBottom: 6, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: H * 1.1 }}>
+      {w > 0 && <>
+        <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: H * 0.25, transform: [{ translateY: -H * 0.09 }] }}>{/* Amiri sits low in its line */}
+          {t(0.36, `الجزء ${juzName(a.juz)}`)}
+          <View style={{ width: 1, height: H * 0.45, backgroundColor: C.title }} />
+          <View>{t(0.36, `الحزب ${ar(Math.ceil(q / 4))}`)}{part ? <View style={{ position: 'absolute', right: 0, top: -H * 0.06 }}>{t(0.2, part)}</View> : null}</View>{/* the quarter, small over «الحزب» */}
+        </View>
+        <View style={{ flexDirection: 'row' }}>{[parseInt('e' + String(a.s).padStart(3, '0'), 16), 0xe000].map((c) => <Text key={c} allowFontScaling={false} style={{ fontFamily: 'SuraNames', fontSize: H * 0.62, lineHeight: H, color: C.title }}>{String.fromCharCode(c)}</Text>)}</View>
+      </>}
+    </ImageBackground>
+  );
+};
 const SN = require('./sura-names.json'); // [advance, left bearing] of each name glyph (1024 units/em); «سورة» (U+E000) is 1209 wide with ~8 to spare on its right
 const SurahName = ({ s, h }) => { // h: the height of the line it takes in the page; without h, the frame's own shape (width / 9)
   const [w, setW] = useState(0);
@@ -229,10 +251,9 @@ function Tafsir({ n, id, onClose }) {
 }
 
 function Page({ lines, n, width, height, fit, cur, onAyah, onShare }) {
-  const a = ALL[START[n - 1]];
   return (
     <View style={[st.page, fit && st.pageFit, { width, height }]}>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={st.head}>{Q.surahs[a.s - 1][0]}   •   الجزء {ar(a.juz)}</Text>
+      <PageHead n={n} />
       {fit ? <MushafLines n={n} lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} /> : <FlowText lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} />}
       <Text style={[st.num, fit && st.noLine]}>{ar(n)}</Text>
     </View>
@@ -800,9 +821,7 @@ function App() {
       </Modal>
       {shot && <View ref={shotRef} collapsable={false} testID="shot" pointerEvents="none"
         style={{ position: 'absolute', top: 0, left: -width * shotScale - 100, width: width * shotScale, height: winH * shotScale, backgroundColor: C.bg, paddingHorizontal: width * shotScale * 0.03, paddingVertical: winH * shotScale * 0.045 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 8 * shotScale, marginBottom: 10 * shotScale }}>
-          {[`الجزء ${ar(ALL[START[shot - 1]].juz)}`, Q.surahs[ALL[START[shot - 1]].s - 1][0]].map((t) => <Text key={t} allowFontScaling={false} style={[st.headTxt, { fontSize: 13 * shotScale, lineHeight: 22 * shotScale }]}>{t}</Text>)}
-        </View>
+        <PageHead n={shot} />
         <View style={{ flex: 1 }}><MushafLines n={shot} lines={Q.pages[shot - 1]} cur={null} shot onDrawn={onShot} /></View>
         <Text allowFontScaling={false} style={[st.headTxt, { fontSize: 13 * shotScale, lineHeight: 22 * shotScale, textAlign: 'center', marginTop: 10 * shotScale }]}>{ar(shot)}</Text>
       </View>}
@@ -815,7 +834,6 @@ const makeStyles = (C) => StyleSheet.create({
   page: { paddingHorizontal: 24, paddingVertical: 16 },
   pageFit: { paddingHorizontal: 6, paddingVertical: 4 },
   noLine: { borderTopWidth: 0, borderBottomWidth: 0 },
-  head: { fontFamily: F, fontSize: 14, lineHeight: 24, color: C.title, textAlign: 'center', marginBottom: 8 }, // surah • juz, over the page text
   headTxt: { fontFamily: F, fontSize: 12, lineHeight: 20, color: C.title },
   surah: { fontFamily: F, textAlign: 'center', color: C.title },
   sFrame: { alignSelf: 'center', width: '96%', marginVertical: 4, alignItems: 'center', justifyContent: 'center' },
