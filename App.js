@@ -58,9 +58,9 @@ const SurahName = ({ s, h }) => { // h: the height of the line it takes in the p
   const fs = w && Math.min(H * 0.72, (w * 0.4 * 1024) / (adv + 1209 - lsb - 8)); // the name's ink: at most 40% of the frame's width
   return (
     <ImageBackground source={C === THEMES.dark ? FRAME.dark : FRAME.light} resizeMode="stretch" style={[st.sFrame, { height: H || 1 }]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-      {fs > 0 && <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: 'SuraNames', fontSize: fs, lineHeight: H, color: C.title, transform: [{ translateX: (-(lsb - 8) / 2048) * fs }] }}>
-        {String.fromCharCode(parseInt('e' + String(s).padStart(3, '0'), 16)) + '\ue000'}{/* ink centred: the name glyph's blank left side is taken out */}
-      </Text>}
+      {fs > 0 && <View style={{ flexDirection: 'row', transform: [{ translateX: (-(lsb - 8) / 2048) * fs }] }}>{/* two words side by side, not one string: the order and the centre then do not depend on how the phone lays out the text; the name glyph's blank left side is taken out of the centring */}
+        {[parseInt('e' + String(s).padStart(3, '0'), 16), 0xe000].map((c) => <Text key={c} allowFontScaling={false} style={{ fontFamily: 'SuraNames', fontSize: fs, lineHeight: H, color: C.title }}>{String.fromCharCode(c)}</Text>)}
+      </View>}
     </ImageBackground>
   );
 };
