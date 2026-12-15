@@ -1,5 +1,5 @@
 import { Component, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, ImageBackground, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
+import { ActivityIndicator, Alert, Image, ImageBackground, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
@@ -17,13 +17,19 @@ import { searchAyahs } from './ayah-search';
 import { ALL, indexOf, buildSteps, toTracks, hasSurah, startPlaylist, downloadAll, deleteDownload } from './player';
 import { loadSettings, saveSettings } from './settings';
 import { refreshWidget } from './widget';
+import * as MASR from './masr';
 
 const ar = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const F = 'AmiriQuran_400Regular';
 const surahEnd = (k) => { let e = k; while (ALL[e + 1]?.s === ALL[k].s) e++; return e; };
 const COUNT = Q.surahs.map((_, i) => ALL.filter((x) => x.s === i + 1).length);
 const SURAHS = Q.surahs.map(([name, p], i) => ({ name, p, i, short: '', subfolder: String(i + 1) })); // in the shape the name search takes
-const START = Q.pages.map((_, i) => ALL.findIndex((x) => x.page === i)); // first ayah index of each page
+const START_MD = Q.pages.map((_, i) => ALL.findIndex((x) => x.page === i)); // first ayah index of each page
+// The mushaf edition: Madina (drawn with its page fonts) or «مصحف مصر» (page pictures, see masr.js). Both have 604 pages.
+let masr = false, START = START_MD;
+const pageOf = (k) => (masr ? MASR.PAGE[k] : ALL[k].page); // page index where ayah k starts
+const applyEdition = (e) => { masr = e === 'masr'; START = masr ? MASR.START : START_MD; };
+const FIRST = Q.surahs.map((_, i) => indexOf(i + 1, 1)); // first ayah of each surah
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const DEFAULT = { theme: 'light', times: DEFAULT_TIMES, tafsir: 16, reminders: true, goal: 2, streak: 0, read: {}, rate: 1, audio: true, mode: 'normal', reciter: 'Husary_64kbps', downloaded: {} };
 const reciterOf = (f) => RECITERS.find((r) => r.subfolder === f) || RECITERS[0];
@@ -219,13 +225,13 @@ function Tafsir({ n, id, onClose }) {
         const M = require('./tafsir-muyassar.json'); let f = first; while (f > 0 && !M[f]) f--;
         return setRows(build((k) => (k === first ? M[f] : M[k])));
       }
-      const cached = readCache('tafsir', `${id}-${n}`); // every tafsir page the user opens is kept on the device
+      const ck = `${id}-${masr ? 'm' : ''}${n}`, cached = readCache('tafsir', ck); // every tafsir page the user opens is kept on the device
       if (cached) return setRows(cached);
       const by = {};
-      for (let pg = 1; pg; ) { const d = await tafsirApi(`${id}/by_page/${n}?per_page=50&page=${pg}`); d.tafsirs.forEach((t) => { by[t.verse_key] = stripHtml(t.text); }); pg = d.pagination?.next_page; }
+      for (let mp = ALL[first].page + 1; mp <= ALL[last].page + 1; mp++) for (let pg = 1; pg; ) { const d = await tafsirApi(`${id}/by_page/${mp}?per_page=50&page=${pg}`); d.tafsirs.forEach((t) => { by[t.verse_key] = stripHtml(t.text); }); pg = d.pagination?.next_page; } // by the Madina pages its ayahs are on
       const key = (k) => `${ALL[k].s}:${ALL[k].a}`;
       if (!by[key(first)]) by[key(first)] = stripHtml((await tafsirApi(`${id}/by_ayah/${key(first)}`)).tafsir?.text);
-      const built = build((k) => by[key(k)]); writeCache('tafsir', `${id}-${n}`, built);
+      const built = build((k) => by[key(k)]); writeCache('tafsir', ck, built);
       if (live) setRows(built);
     })().catch((e) => { console.warn(e); if (live) setErr(true); });
     return () => { live = false; };
@@ -250,11 +256,33 @@ function Tafsir({ n, id, onClose }) {
   );
 }
 
+// «مصحف مصر» page: the picture, fitted to the room, with a tap box over each ayah (tap: select, long press: share).
+// Dark theme: the picture's colours are inverted (hue kept), so the page is dark with light text.
+function PicPage({ n, cur, onAyah, onShare, onDrawn }) {
+  const [uri, setUri] = useState(null), [box, setBox] = useState(null), [failed, setFailed] = useState(false), [round, setRound] = useState(0);
+  useEffect(() => { let live = true; setFailed(false); MASR.pagePic(n).then((u) => live && setUri(u)).catch((e) => { console.warn(e); if (live) setFailed(true); }); return () => { live = false; }; }, [n, round]);
+  const sc = box && Math.min(box.w / 800, box.h / 1100), w = sc * 800, h = sc * 1100, u = (v, d) => (v * d) / 1000;
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      {!uri && <Text style={{ textAlign: 'center', fontSize: 12, color: failed ? C.red : C.btn2 }}>{failed ? 'تعذر تحميل الصفحة، تأكد من الاتصال بالإنترنت' : 'جاري تحميل الصفحة…'}</Text>}
+      {!uri && failed && <Pressable onPress={() => setRound(round + 1)} style={{ marginTop: 6, paddingHorizontal: 14, paddingVertical: 4, borderRadius: 12, backgroundColor: C.accent }}><Text style={{ color: C.onAccent, fontSize: 12, fontWeight: 'bold' }}>إعادة المحاولة</Text></Pressable>}
+      {uri && box && <View style={{ width: w, height: h }}>
+        <View style={{ filter: C === THEMES.dark ? 'invert(1) hue-rotate(180deg)' : undefined }}><Image source={{ uri }} style={{ width: w, height: h }} onLoad={onDrawn} /></View>
+        {MASR.BOXES[n - 1].map(([k, x, y, bw, bh], i) => <Pressable key={i} onPress={() => onAyah?.(k)} onLongPress={() => onShare?.(k)}
+          style={{ position: 'absolute', left: u(x, w), top: u(y, h), width: u(bw, w), height: u(bh, h), backgroundColor: k === cur ? C.hl + '99' : undefined }} />)}
+      </View>}
+    </View>
+  );
+}
+// Large-text lines of «مصحف مصر» page n, in the shape of the Madina lines: its ayahs, a surah header where one starts.
+const flowLines = (n) => { const out = []; for (let k = START[n - 1]; k < (START[n] ?? ALL.length); k++) { if (ALL[k].a === 1) out.push('h' + ALL[k].s); out.push([[k, `${ayahText(k)} ${ar(ALL[k].a)}`]]); } return out; };
+
 function Page({ lines, n, width, height, fit, cur, onAyah, onShare }) {
+  if (masr && fit) return <View style={[st.page, st.pageFit, { width, height }]}><PicPage n={n} cur={cur} onAyah={onAyah} onShare={onShare} /></View>; // the picture has its own header and number
   return (
     <View style={[st.page, fit && st.pageFit, { width, height }]}>
-      <PageHead n={n} />
-      {fit ? <MushafLines n={n} lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} /> : <FlowText lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} />}
+      {!masr && <PageHead n={n} />}
+      {fit ? <MushafLines n={n} lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} /> : <FlowText lines={masr ? flowLines(n) : lines} cur={cur} onAyah={onAyah} onShare={onShare} />}
       <Text style={[st.num, fit && st.noLine]}>{ar(n)}</Text>
     </View>
   );
@@ -367,16 +395,18 @@ function App() {
   const spot = (id) => (r) => { spots.current[id] = r; };
   const tutAudio = useRef(null); // whether the audio bar was up before the tutorial raised it
   applyTheme(cfg.theme);
+  applyEdition(cfg.ed);
   const [tut, setTut] = useState(cfg.tutorial ? null : 0); // tutorial step; shown on the first launch
   const [fdl, setFdl] = useState(null); // whole-mushaf font download progress 0..1
   const fcancel = useRef(false);
+  const [mdl, setMdl] = useState(null); // «مصحف مصر» pages download progress 0..1
   const [share, setShare] = useState(null); // { from, to }: ayah range being shared (long press on an ayah)
   const [pick, setPick] = useState(null); // 'fs' | 'ts': which surah the picker sets
   const cancel = useRef(false);
   const tracks = useRef([]);
   const cont = useRef(null); // set while playing surah by surah (not a repeat range)
   const list = useRef();
-  const page = useRef(cfg.last != null ? ALL[cfg.last]?.page ?? 0 : 0); // opens on the last ayah
+  const page = useRef(cfg.last != null && ALL[cfg.last] ? pageOf(cfg.last) : 0); // opens on the last ayah
   const [gen, setGen] = useState(0);
   const pl = useAudioPlaylist({ updateInterval: 500 + gen % 2 }); // gen: makes a new native player after an error (see failAt)
   const status = useAudioPlaylistStatus(pl);
@@ -424,7 +454,7 @@ function App() {
 
   useEffect(safe(() => {
     if (cur == null) return;
-    const p = ALL[cur].page;
+    const p = pageOf(cur);
     if (p !== page.current) { page.current = p; visit(p); list.current?.scrollToIndex({ index: p, animated: true }); }
     update({ last: cur });
     const { s, a } = ALL[cur];
@@ -554,7 +584,7 @@ function App() {
   const onPlay = safe(() => {
     if (wait === 2 || failAt.current != null) return reload();
     if (status.playing || wait) { pl.pause(); return setWant(false); } // also cancels a loading that takes too long
-    if (status.trackCount && ALL[cur]?.page === page.current) { pl.play(); ask(); } else playFrom(ALL[cfg.last]?.page === page.current ? cfg.last : START[page.current]);
+    if (status.trackCount && cur != null && pageOf(cur) === page.current) { pl.play(); ask(); } else playFrom(cfg.last != null && pageOf(cfg.last) === page.current ? cfg.last : START[page.current]);
   });
   const playRange = safe(() => {
     const from = indexOf(rep.fs, rep.fa), to = indexOf(rep.ts, rep.ta);
@@ -573,7 +603,7 @@ function App() {
   const sharePage = safe(async () => {
     if (shot) return;
     const n = page.current + 1;
-    try { await loadPageFont(n); } catch { return alert('تعذر تجهيز صورة الصفحة، تأكد من الاتصال بالإنترنت'); }
+    try { await (masr ? MASR.pagePic(n) : loadPageFont(n)); } catch { return alert('تعذر تجهيز صورة الصفحة، تأكد من الاتصال بالإنترنت'); }
     setShot(n);
   });
   const onShot = safe(async () => {
@@ -590,6 +620,19 @@ function App() {
     try { if (await downloadAllFonts(setFdl, () => fcancel.current)) update({ mushafOffline: true }); }
     catch { alert('فشل التحميل، تأكد من الاتصال بالإنترنت'); }
     setFdl(null);
+  };
+  const getMasr = async () => {
+    fcancel.current = false; setMdl(0);
+    try { if (await MASR.downloadMasr(setMdl, () => fcancel.current)) update({ masrOffline: true }); }
+    catch { alert('توقف تحميل صفحات مصحف مصر، تأكد من الاتصال بالإنترنت'); }
+    setMdl(null);
+  };
+  const setEdition = (e) => { // stays on the same ayahs; the bookmark moves to the page of its ayah in the other edition
+    if ((cfg.ed === 'masr') === (e === 'masr')) return;
+    const k = START[page.current], b = cfg.bookmark != null ? START[cfg.bookmark] : null;
+    applyEdition(e); page.current = pageOf(k); visit(page.current);
+    update({ ed: e, ...(b != null && { bookmark: pageOf(b) }) });
+    if (masr && !cfg.masrOffline && mdl == null) getMasr();
   };
   const getReciter = (f) => { if (!queue.includes(f)) { setQueue((q) => [...q, f]); if (cfg.dlp?.[f] == null) update({ dlp: { ...cfg.dlp, [f]: 0 } }); } };
   const pauseReciter = (f) => { setQueue((q) => q.filter((x) => x !== f)); if (running.current === f) cancel.current = true; };
@@ -635,19 +678,19 @@ function App() {
             </View>
             {found && <Text style={st.findCount}>{found.length + sfound.length ? `عدد النتائج: ${ar(found.length + sfound.length)}` : 'لا توجد نتائج'}</Text>}
             {found && <FlatList data={found} keyExtractor={String} keyboardShouldPersistTaps="handled"
-              ListHeaderComponent={<>{sfound.map(({ name, p, i }) => ( // surahs whose name matches, before the ayahs
-                <Pressable key={i} style={st.findItem} onPress={() => { endFind(); go(p); }}>
+              ListHeaderComponent={<>{sfound.map(({ name, i }) => ( // surahs whose name matches, before the ayahs
+                <Pressable key={i} style={st.findItem} onPress={() => { endFind(); go(pageOf(FIRST[i]) + 1); }}>
                   <Text style={[st.rowTxt, { textAlign: 'right', fontWeight: 'bold' }]}>{name}</Text>
-                  <Text style={st.findRef}>السورة رقم {ar(i + 1)} - صفحة {ar(p)}</Text>
+                  <Text style={st.findRef}>السورة رقم {ar(i + 1)} - صفحة {ar(pageOf(FIRST[i]) + 1)}</Text>
                 </Pressable>))}</>}
               renderItem={({ item: i }) => (
-              <Pressable style={st.findItem} onPress={() => { endFind(); onAyah(i); go(ALL[i].page + 1); }}>
+              <Pressable style={st.findItem} onPress={() => { endFind(); onAyah(i); go(pageOf(i) + 1); }}>
                 <Text style={[st.qline, { fontSize: 19, lineHeight: 36 }]} maxFontSizeMultiplier={0}>{ayahText(i)}</Text>
-                <Text style={st.findRef}>{Q.surahs[ALL[i].s - 1][0]} - آية {ar(ALL[i].a)} - صفحة {ar(ALL[i].page + 1)}</Text>
+                <Text style={st.findRef}>{Q.surahs[ALL[i].s - 1][0]} - آية {ar(ALL[i].a)} - صفحة {ar(pageOf(i) + 1)}</Text>
               </Pressable>)} />}
           </View>)}
       {/* pages turn sideways (right to left) or, by a setting, downwards; the vertical list is built again once its height is known */}
-      <FlatList ref={list} data={Q.pages} horizontal={!vert} inverted={!vert} pagingEnabled key={width + cfg.mode + cfg.theme + (vert ? 'v' + (listH > 0) : '')} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
+      <FlatList ref={list} data={Q.pages} horizontal={!vert} inverted={!vert} pagingEnabled key={width + cfg.mode + cfg.theme + (masr ? 'm' : '') + (vert ? 'v' + (listH > 0) : '')} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
         keyExtractor={(_, i) => String(i)} initialNumToRender={2} windowSize={3} extraData={mark} initialScrollIndex={page.current}
         onMomentumScrollEnd={(e) => { page.current = Math.round(vert ? e.nativeEvent.contentOffset.y / listH : e.nativeEvent.contentOffset.x / width); visit(page.current); }}
         getItemLayout={(_, i) => ({ length: vert ? listH : width, offset: (vert ? listH : width) * i, index: i })}
@@ -695,9 +738,9 @@ function App() {
           )}
           {itab === 's' && <FlatList key={iq ? 'search' : 'all'} data={searchReciters(SURAHS, iq)} keyExtractor={(x) => String(x.i)} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled"
             ListEmptyComponent={<Text style={[st.rowTxt, { textAlign: 'center', marginTop: 24 }]}>لا توجد سورة بهذا الاسم</Text>}
-            renderItem={({ item: { name, p, i } }) => (
-              <Pressable onPress={() => go(p)} style={st.row}>
-                <Text style={st.rowTxt}>{ar(i + 1)}. {name}</Text><Text style={st.rowTxt}>{ar(p)}</Text>
+            renderItem={({ item: { name, i } }) => (
+              <Pressable onPress={() => go(pageOf(FIRST[i]) + 1)} style={st.row}>
+                <Text style={st.rowTxt}>{ar(i + 1)}. {name}</Text><Text style={st.rowTxt}>{ar(pageOf(FIRST[i]) + 1)}</Text>
               </Pressable>)} />}
         </SafeAreaView></SafeAreaProvider>
       </Modal>
@@ -770,11 +813,21 @@ function App() {
             <Btn t="يمين ويسار" on={() => update({ turn: 'h' })} style={{ flex: 1 }} sel={!vert} />
             <Btn t="أعلى وأسفل" on={() => update({ turn: 'v' })} style={{ flex: 1 }} sel={vert} />
           </View>
+          <Text style={st.sub}>طبعة المصحف</Text>
+          <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
+            <Btn t="مصحف المدينة" on={() => setEdition('madina')} style={{ flex: 1 }} sel={!masr} />
+            <Btn t="مصحف مصر (الشمرلي)" on={() => setEdition('masr')} style={{ flex: 1 }} sel={masr} />
+          </View>
+          {masr && (cfg.masrOffline ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ صفحات مصحف مصر محمّلة على جهازك</Text>
+            : mdl == null ? <Btn t="تحميل صفحات مصحف مصر" on={getMasr} />
+              : <Btn t={`جاري التحميل ${ar(Math.floor(mdl * 100))}٪ — إلغاء`} style={st.btn2} on={() => { fcancel.current = true; }} />)}
+          {masr && <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>مصحف مصر من وزارة الأوقاف المصرية بخط الشمرلي. صفحاته (نحو ٦٠ ميجابايت) تُحمَّل مرة واحدة وتبقى على جهازك.</Text>}
+          {!masr && <>
           <Text style={st.sub}>المصحف بدون إنترنت</Text>
           {cfg.mushafOffline ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ المصحف كاملًا محمّل على جهازك</Text>
             : fdl == null ? <Btn t="تحميل المصحف كاملًا" on={downloadMushaf} />
               : <Btn t={`جاري التحميل ${ar(Math.floor(fdl * 100))}٪ — إلغاء`} style={st.btn2} on={() => { fcancel.current = true; }} />}
-          <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>كل صفحة تفتحها تُحمَّل مرة واحدة وتبقى محفوظة على جهازك. هذا الزر يحمّل الصفحات كلها (نحو ٢١٠ ميجابايت) لتقرأ بدون إنترنت.</Text>
+          <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>كل صفحة تفتحها تُحمَّل مرة واحدة وتبقى محفوظة على جهازك. هذا الزر يحمّل الصفحات كلها (نحو ٢١٠ ميجابايت) لتقرأ بدون إنترنت.</Text></>}
           <Text style={st.sub}>التفسير</Text>
           <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6 }}>
             {TAFSIRS.map(([id, name]) => <Btn key={id} t={name} on={() => update({ tafsir: id })} style={{ marginTop: 0, paddingHorizontal: 10 }} sel={cfg.tafsir === id} />)}
@@ -805,7 +858,7 @@ function App() {
           <Text style={[st.rowTxt, { textAlign: 'right', marginTop: 10 }]}>التزامك بالهدف آخر ٧ أيام</Text>
           <WeekChart read={cfg.read || {}} goal={cfg.goal} />
           <Btn t="إغلاق" on={() => setModal(null)} style={[st.btn2, { marginTop: 24 }]} />
-          <Text style={[st.findRef, { textAlign: 'center', marginTop: 16, lineHeight: 20 }]}>{'المصادر: نص المصحف وخطوطه والتفسير الميسر من مجمع الملك فهد لطباعة المصحف الشريف (عبر quran.com)\nالتلاوات من everyayah.com و mp3quran.net\nنص البحث في الآيات من مشروع تنزيل tanzil.net'}</Text>
+          <Text style={[st.findRef, { textAlign: 'center', marginTop: 16, lineHeight: 20 }]}>{'المصادر: نص المصحف وخطوطه والتفسير الميسر من مجمع الملك فهد لطباعة المصحف الشريف (عبر quran.com)\nصفحات مصحف مصر من تطبيق وزارة الأوقاف المصرية\nالتلاوات من everyayah.com و mp3quran.net\nنص البحث في الآيات من مشروع تنزيل tanzil.net'}</Text>
         </ScrollView></SafeAreaView></SafeAreaProvider>
       </Modal>
 
@@ -830,9 +883,10 @@ function App() {
       </Modal>
       {shot && <View ref={shotRef} collapsable={false} testID="shot" pointerEvents="none"
         style={{ position: 'absolute', top: 0, left: -width * shotScale - 100, width: width * shotScale, height: winH * shotScale, backgroundColor: C.bg, paddingHorizontal: width * shotScale * 0.03, paddingVertical: winH * shotScale * 0.045 }}>
+        {masr ? <PicPage n={shot} cur={null} onDrawn={onShot} /> : <>
         <PageHead n={shot} />
         <View style={{ flex: 1 }}><MushafLines n={shot} lines={Q.pages[shot - 1]} cur={null} shot onDrawn={onShot} /></View>
-        <Text allowFontScaling={false} style={[st.headTxt, { fontSize: 13 * shotScale, lineHeight: 22 * shotScale, textAlign: 'center', marginTop: 10 * shotScale }]}>{ar(shot)}</Text>
+        <Text allowFontScaling={false} style={[st.headTxt, { fontSize: 13 * shotScale, lineHeight: 22 * shotScale, textAlign: 'center', marginTop: 10 * shotScale }]}>{ar(shot)}</Text></>}
       </View>}
       {tut != null && <Tour step={tut} spots={spots} setStep={tourStep} onDone={endTour} />}
     </SafeAreaView></SafeAreaProvider>
