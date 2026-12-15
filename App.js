@@ -30,6 +30,7 @@ let masr = false, START = START_MD;
 const pageOf = (k) => (masr ? MASR.PAGE[k] : ALL[k].page); // page index where ayah k starts
 const applyEdition = (e) => { masr = e === 'masr'; START = masr ? MASR.START : START_MD; };
 const FIRST = Q.surahs.map((_, i) => indexOf(i + 1, 1)); // first ayah of each surah
+const MARKS = { read: 'قراءة', hifz: 'حفظ', note: 'ملاحظة' }; // bookmark kinds
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const DEFAULT = { theme: 'light', times: DEFAULT_TIMES, tafsir: 16, reminders: true, goal: 2, streak: 0, read: {}, rate: 1, audio: true, mode: 'normal', reciter: 'Husary_64kbps', downloaded: {} };
 const reciterOf = (f) => RECITERS.find((r) => r.subfolder === f) || RECITERS[0];
@@ -329,11 +330,11 @@ function Num({ label, v, set, max = 999, min = 1, step = 1, fmt }) { // fmt: sho
 // Tutorial on the live app (first launch, and «شرح التطبيق» in the settings): each step points at a button. [button, title, text]
 const TOUR = [
   [null, 'مرحبًا بك في القرآن الكريم يوميًا', 'جولة سريعة تعرّفك على أزرار التطبيق. اضغط «التالي» للانتقال بين الخطوات.'],
-  ['menu', 'الفهرس', 'قائمة السور: ابحث باسم السورة، أو اكتب رقم الصفحة لتنتقل إليها مباشرة. وفي أولها تجد العلامة.'],
+  ['menu', 'الفهرس', 'قائمة السور: ابحث باسم السورة، أو اكتب رقم الصفحة لتنتقل إليها مباشرة. وفيه «العلامات» المحفوظة.'],
   ['search', 'البحث', 'اكتب كلمة أو جزءًا من آية أو اسم سورة، فتظهر النتائج وعددها. اضغط على نتيجة لتفتح صفحتها.'],
   ['share', 'مشاركة الصفحة', 'يشارك صورة واضحة للصفحة الحالية، فيها الآيات فقط.'],
   ['counter', 'العداد اليومي', 'بعد أن تقرأ الصفحة اضغطه لتُحسب من هدفك اليومي. الرقم عليه هو عدد صفحات اليوم.'],
-  ['mark', 'العلامة', 'تحفظ مكانك عند الصفحة الحالية، وتجدها في أول «الفهرس». اضغطها مرة أخرى لإزالتها.'],
+  ['mark', 'العلامة', 'تحفظ الآية المحددة (أو أول الصفحة) علامةَ قراءة أو حفظ أو ملاحظة. تجد علاماتك في «الفهرس» ← «العلامات».'],
   ['menu-book', 'التفسير', 'يعرض التفسير الميسر لآيات الصفحة.'],
   ['settings', 'الإعدادات', 'شكل الصفحة (الصفحة كاملة أو خط كبير)، واتجاه التقليب، والألوان، والهدف اليومي، والتنبيهات، وتحميل المصحف ليعمل بدون إنترنت.'],
   [null, 'الصفحة', 'اسحب لتقليب الصفحات. اضغط على آية لتحديدها، واضغط عليها مطوّلًا لمشاركة نصها.'],
@@ -387,7 +388,7 @@ function App() {
   const k = Math.min(1, width / 412); // narrow screens: the bars' icons, labels and gaps scale down with the width
   const pb = [st.pbtn, { paddingHorizontal: 9 * k }];
   const [modal, setModal] = useState(null); // 'index' | 'settings' | 'repeat'
-  const [cfg, setCfg] = useState(() => { const c = { ...DEFAULT, ...loadSettings() }; c.times = [...c.times].sort((a, b) => a[0] * 60 + a[1] - b[0] * 60 - b[1]); return RECITERS.some((r) => r.subfolder === c.reciter) ? c : { ...c, reciter: DEFAULT.reciter }; });
+  const [cfg, setCfg] = useState(() => { const c = { ...DEFAULT, ...loadSettings() }; if (c.bookmark != null) { c.marks = [{ k: (c.ed === 'masr' ? MASR.START : START_MD)[c.bookmark], t: 'read', d: Date.now() }]; delete c.bookmark; } c.times = [...c.times].sort((a, b) => a[0] * 60 + a[1] - b[0] * 60 - b[1]); return RECITERS.some((r) => r.subfolder === c.reciter) ? c : { ...c, reciter: DEFAULT.reciter }; });
   const [rep, setRep] = useState({ fs: 1, fa: 1, ts: 1, ta: 7, ayah: 1, range: 1 });
   // Reciter downloads, one at a time in the order they were asked for. cfg.dlp keeps how far each started one got
   // (it survives a pause or closing the app); cfg.downloaded marks the finished ones.
@@ -399,7 +400,9 @@ function App() {
   const [rq, setRq] = useState(''); // reciter search text
   const [sq, setSq] = useState(null); // ayah search text; null: the search bar is closed
   const [found, setFound] = useState(null); // ayah search results (ayah indexes)
-  const [itab, setItab] = useState('s'); // index tab: 's' surah by name | 'p' page by number
+  const [itab, setItab] = useState('s'); // index tab: 's' surah by name | 'p' page by number | 'm' bookmarks
+  const [markAt, setMarkAt] = useState(null); // ayah being bookmarked (the bookmark sheet is open)
+  const [note, setNote] = useState(null); // note text while «ملاحظة» is being written
   const [iq, setIq] = useState(''); // what is typed in the index
   const [shot, setShot] = useState(null); // page number being drawn off-screen for the share button
   const shotRef = useRef();
@@ -639,11 +642,13 @@ function App() {
     catch { alert('توقف تحميل صفحات مصحف مصر، تأكد من الاتصال بالإنترنت'); }
     setMdl(null);
   };
-  const setEdition = (e) => { // stays on the same ayahs; the bookmark moves to the page of its ayah in the other edition
+  const marks = cfg.marks || [], marked = marks.some((m) => pageOf(m.k) === pg); // bookmarks: [{ k: ayah, t: 'read' | 'hifz' | 'note', note, d: time }], newest first
+  const addMark = (t, txt) => { update({ marks: [{ k: markAt, t, ...(txt && { note: txt }), d: Date.now() }, ...marks] }); setMarkAt(null); setNote(null); };
+  const setEdition = (e) => { // stays on the same ayahs
     if ((cfg.ed === 'masr') === (e === 'masr')) return;
-    const k = START[page.current], b = cfg.bookmark != null ? START[cfg.bookmark] : null;
+    const k = START[page.current];
     applyEdition(e); page.current = pageOf(k); visit(page.current);
-    update({ ed: e, ...(b != null && { bookmark: pageOf(b) }) });
+    update({ ed: e });
     if (masr && !cfg.masr2 && mdl == null) getMasr();
   };
   const getReciter = (f) => { if (!queue.includes(f)) { setQueue((q) => [...q, f]); if (cfg.dlp?.[f] == null) update({ dlp: { ...cfg.dlp, [f]: 0 } }); } };
@@ -670,11 +675,11 @@ function App() {
       {/* top bar on the page colour: index, search, share on the right; counter, bookmark, tafsir, settings on the left */}
       <View style={st.top}>
         {[[['menu', () => { setIq(''); setModal('index'); }], ['search', () => setSq('')], ['share', sharePage]],
-          [['counter', onDone], ['mark', () => update({ bookmark: cfg.bookmark === pg ? null : pg })], ['menu-book', () => setModal('tafsir')], ['settings', () => setModal('settings')]]].map((g, gi) => (
+          [['counter', onDone], ['mark', () => setMarkAt(cfg.last != null && pageOf(cfg.last) === pg ? cfg.last : START[pg])], ['menu-book', () => setModal('tafsir')], ['settings', () => setModal('settings')]]].map((g, gi) => (
           <View key={gi} style={{ flexDirection: 'row-reverse' }}>
             {g.map(([id, on]) => (
               <Pressable key={id} ref={spot(id)} onPress={safe(on)} hitSlop={4} style={{ padding: 8 * k }}>
-                {id === 'mark' ? <MaterialIcons name={cfg.bookmark === pg ? 'bookmark' : 'bookmark-border'} size={24} color={cfg.bookmark === pg ? C.red : C.accent} />
+                {id === 'mark' ? <MaterialIcons name={marked ? 'bookmark' : 'bookmark-border'} size={24} color={marked ? C.red : C.accent} />
                   : <MaterialIcons name={id === 'counter' ? (readToday ? 'check-circle' : 'task-alt') : id} size={24} color={C.accent} />}
                 {id === 'counter' && <View style={st.badge}><Text style={st.badgeTxt} maxFontSizeMultiplier={1}>{ar((cfg.read?.[dayKey()] || []).length)}</Text></View>}
               </Pressable>))}
@@ -735,19 +740,24 @@ function App() {
       <Modal visible={modal === 'index'} onRequestClose={() => setModal(null)}>
         <SafeAreaProvider><SafeAreaView style={st.modal}>
           <View style={{ flexDirection: 'row-reverse', gap: 8, paddingHorizontal: 12 }}>
-            {[['s', 'اسم السورة'], ['p', 'رقم الصفحة']].map(([id, t]) => <Btn key={id} t={t} on={() => { setItab(id); setIq(''); }} style={{ flex: 1 }} sel={itab === id} />)}
+            {[['s', 'السورة'], ['p', 'الصفحة'], ['m', 'العلامات']].map(([id, t]) => <Btn key={id} t={t} on={() => { setItab(id); setIq(''); }} style={{ flex: 1 }} sel={itab === id} />)}
           </View>
-          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, padding: 12 }}>
+          {itab !== 'm' && <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, padding: 12 }}>
             <TextInput key={itab} autoFocus={itab === 'p'} style={[st.input, { flex: 1, textAlign: 'right' }]} keyboardType={itab === 'p' ? 'numeric' : 'default'} placeholderTextColor={C.btn2}
               placeholder={itab === 'p' ? `رقم الصفحة من ١ إلى ${ar(Q.pages.length)}` : 'ابحث باسم السورة'} value={iq} onChangeText={setIq} onSubmitEditing={itab === 'p' ? goPage : undefined} />
             {itab === 'p' && <Btn t="اذهب" on={goPage} style={{ marginTop: 0 }} />}
-          </View>
-          {itab === 's' && !iq && cfg.bookmark != null && (
-            <Pressable onPress={() => go(cfg.bookmark + 1)} style={[st.row, { backgroundColor: C.redSoft }]}>
-              <Text style={[st.rowTxt, { color: C.red, fontWeight: 'bold' }]}>العلامة: {Q.surahs[ALL[START[cfg.bookmark]].s - 1][0]}</Text>
-              <Text style={[st.rowTxt, { color: C.red }]}>صفحة {ar(cfg.bookmark + 1)}</Text>
-            </Pressable>
-          )}
+          </View>}
+          {itab === 'm' && <FlatList data={marks} keyExtractor={(m) => String(m.d)} contentContainerStyle={{ paddingTop: 8, paddingBottom: 40 }}
+            ListEmptyComponent={<Text style={[st.rowTxt, { textAlign: 'center', marginTop: 24 }]}>لا توجد علامات بعد. اضغط زر العلامة أعلى الصفحة لتحفظ آية.</Text>}
+            renderItem={({ item: m }) => { const d = new Date(m.d); return (
+              <Pressable onPress={() => { update({ last: m.k }); go(pageOf(m.k) + 1); }} style={[st.findItem, { flexDirection: 'row-reverse', alignItems: 'center', gap: 10 }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[st.rowTxt, { textAlign: 'right', fontWeight: 'bold' }]}>{Q.surahs[ALL[m.k].s - 1][0]} - آية {ar(ALL[m.k].a)} - صفحة {ar(pageOf(m.k) + 1)}</Text>
+                  <Text style={st.findRef}>{MARKS[m.t]} - {ar(d.getDate())}/{ar(d.getMonth() + 1)}/{ar(d.getFullYear())}</Text>
+                  {m.note ? <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 15, marginTop: 2 }]}>{m.note}</Text> : null}
+                </View>
+                <Pressable hitSlop={8} onPress={() => update({ marks: marks.filter((x) => x !== m) })}><MaterialIcons name="delete-outline" size={24} color={C.red} /></Pressable>
+              </Pressable>); }} />}
           {itab === 's' && <FlatList key={iq ? 'search' : 'all'} data={searchReciters(SURAHS, iq)} keyExtractor={(x) => String(x.i)} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled"
             ListEmptyComponent={<Text style={[st.rowTxt, { textAlign: 'center', marginTop: 24 }]}>لا توجد سورة بهذا الاسم</Text>}
             renderItem={({ item: { name, i } }) => (
@@ -790,6 +800,22 @@ function App() {
 
       <Modal visible={modal === 'tafsir'} onRequestClose={() => setModal(null)}>
         {modal === 'tafsir' && <Tafsir n={page.current + 1} id={cfg.tafsir} onClose={() => setModal(null)} />}
+      </Modal>
+
+      <Modal visible={markAt != null} transparent animationType="fade" onRequestClose={() => { setMarkAt(null); setNote(null); }}>
+        <Pressable style={st.dim} onPress={() => { setMarkAt(null); setNote(null); }}>
+          {markAt != null && <Pressable style={[st.popup, { height: undefined, padding: 14 }]} onPress={() => {}}>
+            <Text style={[st.title, { marginTop: 0 }]}>علامة على {Q.surahs[ALL[markAt].s - 1][0]} - آية {ar(ALL[markAt].a)}</Text>
+            {note == null ? <>
+              <Text style={[st.rowTxt, { textAlign: 'right', marginTop: 6 }]}>نوع العلامة:</Text>
+              {Object.entries(MARKS).map(([t, name]) => <Btn key={t} t={name} on={() => (t === 'note' ? setNote('') : addMark(t))} />)}
+            </> : <>
+              <TextInput autoFocus multiline style={[st.input, { width: '100%', minHeight: 80, textAlign: 'right', textAlignVertical: 'top', marginTop: 8 }]} placeholder="اكتب ملاحظتك" placeholderTextColor={C.btn2} value={note} onChangeText={setNote} />
+              <Btn t="حفظ" on={() => addMark('note', note.trim())} />
+            </>}
+            <Btn t="إلغاء" on={() => { setMarkAt(null); setNote(null); }} style={st.btn2} />
+          </Pressable>}
+        </Pressable>
       </Modal>
 
       <Modal visible={!!share} transparent animationType="fade" onRequestClose={() => setShare(null)}>
