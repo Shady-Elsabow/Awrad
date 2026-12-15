@@ -313,14 +313,18 @@ function Ring({ p, size = 34, w = 3, color, children }) {
 
 const Btn = ({ t, on, style, sel }) => <Pressable onPress={safe(on)} style={[st.btn, style, sel === false && st.btn2]}><Text style={st.btnTxt}>{sel ? '✓ ' : ''}{t}</Text></Pressable>; // sel: an option of a toggle, chosen or not
 const Ico = ({ n, on, style, size = 24, r }) => <Pressable ref={r} onPress={safe(on)} style={[st.btn, style]}><MaterialIcons name={n} size={size} color={C.on} /></Pressable>;
-const Num = ({ label, v, set, max = 999, min = 1, step = 1, fmt }) => ( // fmt: shows fmt(v) instead of an input, and the arrows wrap around
+function Num({ label, v, set, max = 999, min = 1, step = 1, fmt }) { // fmt: shows fmt(v) instead of an input, and the arrows wrap around
+  const [typed, setTyped] = useState(null); // the text while it is being typed: only a number in range is taken, the rest waits
+  const type = (x) => { setTyped(x); const n = parseInt(x.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), 10); if (n >= min && n <= max) set(n); };
+  return (
   <View style={st.field}><Text style={[st.rowTxt, { flex: 1, textAlign: 'right' }]}>{label}</Text>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <Ico n="keyboard-arrow-down" style={st.step} on={() => set(fmt ? (v - step + max + step) % (max + step) : Math.max(min, v - step))} />
-      {fmt ? <Text style={st.input}>{fmt(v)}</Text> : <TextInput style={st.input} keyboardType="numeric" value={ar(v)} onChangeText={(x) => set(Math.min(max, parseInt(x.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))) || 0))} />}
+      {fmt ? <Text style={st.input}>{fmt(v)}</Text> : <TextInput style={st.input} keyboardType="numeric" value={typed ?? ar(v)} onFocus={() => setTyped('')} onChangeText={type} onBlur={() => setTyped(null)} onSubmitEditing={() => setTyped(null)} />}
       <Ico n="keyboard-arrow-up" style={st.step} on={() => set(fmt ? (v + step) % (max + step) : Math.min(max, v + step))} />
     </View></View>
-);
+  );
+}
 
 // Tutorial on the live app (first launch, and «شرح التطبيق» in the settings): each step points at a button. [button, title, text]
 const TOUR = [
@@ -793,8 +797,8 @@ function App() {
           {share && <Pressable style={[st.popup, { height: undefined, padding: 14 }]} onPress={() => {}}>
             <Text style={[st.title, { marginTop: 0 }]}>نشر من {Q.surahs[ALL[share.from].s - 1][0]}</Text>
             <Text style={[st.rowTxt, { textAlign: 'right', marginTop: 6 }]}>من الآية {ar(ALL[share.from].a)}</Text>
-            <Num label="إلى الآية" v={ALL[share.to].a} max={COUNT[ALL[share.from].s - 1]}
-              set={(v) => setShare({ from: share.from, to: share.from + Math.max(ALL[share.from].a, v) - ALL[share.from].a })} />
+            <Num label="إلى الآية" v={ALL[share.to].a} min={ALL[share.from].a} max={COUNT[ALL[share.from].s - 1]}
+              set={(v) => setShare({ from: share.from, to: share.from + v - ALL[share.from].a })} />
             <Text style={[st.qline, { fontSize: 18, lineHeight: 36, textAlign: 'right', marginTop: 8 }]} numberOfLines={4}>{ayahText(share.from)}{share.to > share.from ? ' …' : ''}</Text>
             <Btn t="نشر" on={() => Share.share({ message: shareMessage(share.from, share.to) }).then(() => setShare(null))} />
             <Btn t="إلغاء" on={() => setShare(null)} style={st.btn2} />
