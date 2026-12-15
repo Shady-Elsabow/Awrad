@@ -65,17 +65,17 @@ const juzName = (n) => (n === 20 ? 'العشرون' : n === 30 ? 'الثلاثو
 const PageHead = ({ n }) => {
   const [w, setW] = useState(0);
   const a = ALL[START[n - 1]], q = Q.qs.filter((k) => k <= START[n - 1]).length, H = w / 10, part = ['', 'ربع', 'نصف', 'ثلاثة أرباع'][(q - 1) % 4];
-  const t = (size, x) => <Text allowFontScaling={false} style={{ fontFamily: F, fontSize: H * size, lineHeight: H * size * 1.5, color: C.title, textAlign: 'center' }}>{x}</Text>;
+  const t = (x) => <Text allowFontScaling={false} style={{ fontFamily: F, fontSize: H * 0.34, lineHeight: H * 0.51, color: C.title, textAlign: 'center', transform: [{ translateY: -H * 0.09 }] }}>{x}</Text>; // Amiri sits low in its line
   return (
     <ImageBackground source={C === THEMES.dark ? HEAD.dark : HEAD.light} resizeMode="stretch" imageStyle={{ width: '100%' }} onLayout={(e) => setW(e.nativeEvent.layout.width)}
       style={{ alignSelf: 'center', width: '96%', height: H || 1, marginBottom: 6 }}>{/* no padding here: Android sizes the picture to the padded width */}
       {w > 0 && <View style={{ flex: 1, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: H * 1.1 }}>
-        <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: H * 0.25, transform: [{ translateY: -H * 0.09 }] }}>{/* Amiri sits low in its line */}
-          {t(0.34, `الجزء ${juzName(a.juz)}`)}
-          <View style={{ width: 1, height: H * 0.45, backgroundColor: C.title }} />
-          {t(0.34, `${part ? part + ' ' : ''}الحزب ${ar(Math.ceil(q / 4))}`)}
+        <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: H * 0.25 }}>
+          {t(`الجزء ${juzName(a.juz)}`)}
+          <View style={{ width: 1, height: H * 0.45, backgroundColor: C.title }} />{/* centred in the bar */}
+          {t(`${part ? part + ' ' : ''}الحزب ${ar(Math.ceil(q / 4))}`)}
         </View>
-        <SuraTitle s={a.s} fs={H * 0.62} H={H} />
+        <SuraTitle s={a.s} fs={H * 0.52} H={H} />{/* about as tall as the text beside it */}
       </View>}
     </ImageBackground>
   );
