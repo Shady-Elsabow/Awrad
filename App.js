@@ -290,7 +290,7 @@ const Num = ({ label, v, set, max = 999, min = 1, step = 1, fmt }) => ( // fmt: 
 const TOUR = [
   [null, 'مرحبًا بك في القرآن الكريم يوميًا', 'جولة سريعة تعرّفك على أزرار التطبيق. اضغط «التالي» للانتقال بين الخطوات.'],
   ['menu', 'الفهرس', 'قائمة السور: ابحث باسم السورة، أو اكتب رقم الصفحة لتنتقل إليها مباشرة. وفي أولها تجد العلامة.'],
-  ['search', 'البحث في الآيات', 'اكتب كلمة أو جزءًا من آية، فتظهر الآيات وعدد النتائج. اضغط على نتيجة لتفتح صفحتها.'],
+  ['search', 'البحث', 'اكتب كلمة أو جزءًا من آية أو اسم سورة، فتظهر النتائج وعددها. اضغط على نتيجة لتفتح صفحتها.'],
   ['share', 'مشاركة الصفحة', 'يشارك صورة واضحة للصفحة الحالية، فيها الآيات فقط.'],
   ['counter', 'العداد اليومي', 'بعد أن تقرأ الصفحة اضغطه لتُحسب من هدفك اليومي. الرقم عليه هو عدد صفحات اليوم.'],
   ['mark', 'العلامة', 'تحفظ مكانك عند الصفحة الحالية، وتجدها في أول «الفهرس». اضغطها مرة أخرى لإزالتها.'],
@@ -533,6 +533,9 @@ function App() {
   };
   const find = () => { Keyboard.dismiss(); setFound(searchAyahs(sq)); }; // the results already come while typing; «بحث» only puts the keyboard away
   const endFind = () => { setSq(null); setFound(null); };
+  const sname = (sq || '').replace(/سور[ةه]/g, '').trim(); // search by surah name too («سورة» itself is in every name)
+  const nm = (x) => x.replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ً-ٰ]/g, '');
+  const sfound = found && sname.length > 1 ? SURAHS.filter((x) => nm(x.name).includes(nm(sname))) : []; // part of the name, spelling-tolerant
   const tourStep = (i) => { // the audio steps raise the audio bar; it goes back as it was when the tour ends
     if (tutAudio.current == null) tutAudio.current = cfg.audio;
     if (AUDIO_STEPS.includes(TOUR[i][0]) && !cfg.audio) update({ audio: true });
@@ -626,12 +629,18 @@ function App() {
         {sq != null && (
           <View style={[st.find, { maxHeight: listH }]}>
             <View style={st.findRow}>
-              <TextInput autoFocus style={[st.input, { flex: 1, textAlign: 'right' }]} placeholder="كلمة أو جزء من آية" placeholderTextColor={C.btn2} value={sq} onChangeText={(t) => { setSq(t); setFound(t.trim().length > 1 ? searchAyahs(t) : null); }} returnKeyType="search" onSubmitEditing={find} />
+              <TextInput autoFocus style={[st.input, { flex: 1, textAlign: 'right' }]} placeholder="كلمة من آية أو اسم سورة" placeholderTextColor={C.btn2} value={sq} onChangeText={(t) => { setSq(t); setFound(t.trim().length > 1 ? searchAyahs(t) : null); }} returnKeyType="search" onSubmitEditing={find} />
               <Text style={st.findBtn} onPress={find}>بحث</Text>
               <Text style={st.findBtn} onPress={endFind}>إلغاء</Text>
             </View>
-            {found && <Text style={st.findCount}>{found.length ? `عدد النتائج: ${ar(found.length)}` : 'لا توجد نتائج'}</Text>}
-            {found && <FlatList data={found} keyExtractor={String} keyboardShouldPersistTaps="handled" renderItem={({ item: i }) => (
+            {found && <Text style={st.findCount}>{found.length + sfound.length ? `عدد النتائج: ${ar(found.length + sfound.length)}` : 'لا توجد نتائج'}</Text>}
+            {found && <FlatList data={found} keyExtractor={String} keyboardShouldPersistTaps="handled"
+              ListHeaderComponent={<>{sfound.map(({ name, p, i }) => ( // surahs whose name matches, before the ayahs
+                <Pressable key={i} style={st.findItem} onPress={() => { endFind(); go(p); }}>
+                  <Text style={[st.rowTxt, { textAlign: 'right', fontWeight: 'bold' }]}>{name}</Text>
+                  <Text style={st.findRef}>السورة رقم {ar(i + 1)} - صفحة {ar(p)}</Text>
+                </Pressable>))}</>}
+              renderItem={({ item: i }) => (
               <Pressable style={st.findItem} onPress={() => { endFind(); onAyah(i); go(ALL[i].page + 1); }}>
                 <Text style={[st.qline, { fontSize: 19, lineHeight: 36 }]} maxFontSizeMultiplier={0}>{ayahText(i)}</Text>
                 <Text style={st.findRef}>{Q.surahs[ALL[i].s - 1][0]} - آية {ar(ALL[i].a)} - صفحة {ar(ALL[i].page + 1)}</Text>
