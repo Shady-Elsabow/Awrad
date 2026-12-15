@@ -261,8 +261,9 @@ function Tafsir({ n, id, onClose }) {
   );
 }
 
-// «مصحف مصر» page: the lines inside the picture's frame (CROP, in pixels of the 800 x 1100 picture), as large as fits
-// without stretching, with a tap box over each ayah (tap: select, long press: share).
+// «مصحف مصر» page: the picture (the lines inside the printed frame, CROP in pixels of the 800 x 1100 page; its paper is
+// transparent, so it takes the page colour), as large as fits without stretching, with a tap box over each ayah
+// (tap: select, long press: share).
 // Dark theme: the picture's colours are inverted (hue kept), so the page is dark with light text.
 const CROP = { x: 92, y: 84, w: 614, h: 933 };
 function PicPage({ n, cur, onAyah, onShare, onDrawn }) {
@@ -273,8 +274,9 @@ function PicPage({ n, cur, onAyah, onShare, onDrawn }) {
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       {!uri && <Text style={{ textAlign: 'center', fontSize: 12, color: failed ? C.red : C.btn2 }}>{failed ? 'تعذر تحميل الصفحة، تأكد من الاتصال بالإنترنت' : 'جاري تحميل الصفحة…'}</Text>}
       {!uri && failed && <Pressable onPress={() => setRound(round + 1)} style={{ marginTop: 6, paddingHorizontal: 14, paddingVertical: 4, borderRadius: 12, backgroundColor: C.accent }}><Text style={{ color: C.onAccent, fontSize: 12, fontWeight: 'bold' }}>إعادة المحاولة</Text></Pressable>}
-      {uri && box && <View style={{ width: CROP.w * sc, height: CROP.h * sc, overflow: 'hidden' }}><View style={{ position: 'absolute', left: -CROP.x * sc, top: -CROP.y * sc, width: w, height: h }}>
-        <View style={{ filter: C === THEMES.dark ? 'invert(1) hue-rotate(180deg)' : undefined }}><Image source={{ uri }} style={{ width: w, height: h }} onLoad={onDrawn} /></View>
+      {uri && box && <View style={{ width: CROP.w * sc, height: CROP.h * sc, overflow: 'hidden' }}>
+        <View style={{ filter: C === THEMES.dark ? 'invert(1) hue-rotate(180deg)' : undefined }}><Image source={{ uri }} style={{ width: CROP.w * sc, height: CROP.h * sc }} onLoad={onDrawn} /></View>
+        <View style={{ position: 'absolute', left: -CROP.x * sc, top: -CROP.y * sc, width: w, height: h }}>
         {MASR.BOXES[n - 1].map(([k, x, y, bw, bh], i) => <Pressable key={i} onPress={() => onAyah?.(k)} onLongPress={() => onShare?.(k)}
           style={{ position: 'absolute', left: u(x, w), top: u(y, h), width: u(bw, w), height: u(bh, h), backgroundColor: k === cur ? C.hl + '99' : undefined }} />)}
       </View></View>}
@@ -629,7 +631,7 @@ function App() {
   };
   const getMasr = async () => {
     fcancel.current = false; setMdl(0);
-    try { if (await MASR.downloadMasr(setMdl, () => fcancel.current)) update({ masrOffline: true }); }
+    try { if (await MASR.downloadMasr(setMdl, () => fcancel.current)) update({ masr2: true }); }
     catch { alert('توقف تحميل صفحات مصحف مصر، تأكد من الاتصال بالإنترنت'); }
     setMdl(null);
   };
@@ -638,7 +640,7 @@ function App() {
     const k = START[page.current], b = cfg.bookmark != null ? START[cfg.bookmark] : null;
     applyEdition(e); page.current = pageOf(k); visit(page.current);
     update({ ed: e, ...(b != null && { bookmark: pageOf(b) }) });
-    if (masr && !cfg.masrOffline && mdl == null) getMasr();
+    if (masr && !cfg.masr2 && mdl == null) getMasr();
   };
   const getReciter = (f) => { if (!queue.includes(f)) { setQueue((q) => [...q, f]); if (cfg.dlp?.[f] == null) update({ dlp: { ...cfg.dlp, [f]: 0 } }); } };
   const pauseReciter = (f) => { setQueue((q) => q.filter((x) => x !== f)); if (running.current === f) cancel.current = true; };
@@ -824,10 +826,10 @@ function App() {
             <Btn t="مصحف المدينة" on={() => setEdition('madina')} style={{ flex: 1 }} sel={!masr} />
             <Btn t="مصحف مصر (الشمرلي)" on={() => setEdition('masr')} style={{ flex: 1 }} sel={masr} />
           </View>
-          {masr && (cfg.masrOffline ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ صفحات مصحف مصر محمّلة على جهازك</Text>
+          {masr && (cfg.masr2 ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ صفحات مصحف مصر محمّلة على جهازك</Text>
             : mdl == null ? <Btn t="تحميل صفحات مصحف مصر" on={getMasr} />
               : <Btn t={`جاري التحميل ${ar(Math.floor(mdl * 100))}٪ — إلغاء`} style={st.btn2} on={() => { fcancel.current = true; }} />)}
-          {masr && <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>مصحف مصر من وزارة الأوقاف المصرية بخط الشمرلي. صفحاته (نحو ٦٠ ميجابايت) تُحمَّل مرة واحدة وتبقى على جهازك.</Text>}
+          {masr && <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>مصحف مصر من وزارة الأوقاف المصرية بخط الشمرلي. صفحاته (نحو ٣٥ ميجابايت) تُحمَّل مرة واحدة وتبقى على جهازك.</Text>}
           {!masr && <>
           <Text style={st.sub}>المصحف بدون إنترنت</Text>
           {cfg.mushafOffline ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ المصحف كاملًا محمّل على جهازك</Text>

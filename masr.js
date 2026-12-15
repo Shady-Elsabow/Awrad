@@ -1,5 +1,5 @@
-// «مصحف مصر» (Egyptian Ministry of Awqaf, Shamarly script, 604 pages): page pictures from the app's masr-pages branch,
-// downloaded once and kept on the device (documents/masr). Tap boxes: masr-boxes.json (made by scripts/masr-boxes.js).
+// «مصحف مصر» (Egyptian Ministry of Awqaf, Shamarly script, 604 pages): page pictures from the app's masr-pages branch
+// (v2: only the lines inside the frame, the white paper made transparent), downloaded once and kept on the device (documents/masr2). Tap boxes: masr-boxes.json (made by scripts/masr-boxes.js).
 import { Platform } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import BOXES from './masr-boxes.json'; // per page: [ayah index, x, y, w, h] in thousandths of the picture
@@ -9,8 +9,9 @@ export const PAGE = []; // PAGE[k]: page index where ayah k starts
 BOXES.forEach((p, i) => p.forEach(([k]) => { PAGE[k] ??= i; }));
 export const START = BOXES.map((p, i) => Math.min(...p.map(([k]) => k).filter((k) => PAGE[k] === i))); // first ayah starting on each page
 
-const url = (n) => `https://raw.githubusercontent.com/Shady-Elsabow/Awrad/masr-pages/${String(n).padStart(3, '0')}.png`;
-const dir = () => new Directory(Paths.document, 'masr');
+const url = (n) => `https://raw.githubusercontent.com/Shady-Elsabow/Awrad/masr-pages/v2/${String(n).padStart(3, '0')}.png`;
+const dir = () => new Directory(Paths.document, 'masr2');
+if (Platform.OS !== 'web') try { const old = new Directory(Paths.document, 'masr'); if (old.exists) old.delete(); } catch (e) { console.warn(e); } // the first pictures (white, with the frame)
 const file = (n) => new File(dir(), `${n}.png`);
 const pending = {};
 
