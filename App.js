@@ -66,7 +66,7 @@ const juzName = (n) => (n === 20 ? 'العشرون' : n === 30 ? 'الثلاثو
 const PageHead = ({ n }) => {
   const [w, setW] = useState(0);
   const a = ALL[START[n - 1]], q = Q.qs.filter((k) => k <= START[n - 1]).length, H = w / 10, part = ['', 'ربع', 'نصف', 'ثلاثة أرباع'][(q - 1) % 4];
-  const t = (x) => <Text allowFontScaling={false} style={{ fontFamily: F, fontSize: H * 0.34, lineHeight: H * 0.51, color: C.title, textAlign: 'center', transform: [{ translateY: -H * 0.09 }] }}>{x}</Text>; // Amiri sits low in its line
+  const t = (x) => <Text allowFontScaling={false} style={{ fontFamily: F, fontSize: H * 0.31, lineHeight: H * 0.51, color: C.title, textAlign: 'center', transform: [{ translateY: -H * 0.09 }] }}>{x}</Text>; // Amiri sits low in its line
   return (
     <ImageBackground source={C === THEMES.dark ? HEAD.dark : HEAD.light} resizeMode="stretch" imageStyle={{ width: '100%' }} onLayout={(e) => setW(e.nativeEvent.layout.width)}
       style={{ alignSelf: 'center', width: '96%', height: H || 1, marginBottom: 6 }}>{/* no padding here: Android sizes the picture to the padded width */}
@@ -76,7 +76,7 @@ const PageHead = ({ n }) => {
           <View style={{ width: 1, height: H * 0.45, backgroundColor: C.title }} />{/* centred in the bar */}
           {t(`${part ? part + ' ' : ''}الحزب ${ar(Math.ceil(q / 4))}`)}
         </View>
-        <SuraTitle s={a.s} fs={H * 0.52} H={H} />{/* about as tall as the text beside it */}
+        <SuraTitle s={a.s} fs={H * 0.49} H={H} />{/* about as tall as the text beside it */}
       </View>}
     </ImageBackground>
   );
