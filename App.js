@@ -312,7 +312,7 @@ function Ring({ p, size = 34, w = 3, color, children }) {
     </View>);
 }
 
-const Btn = ({ t, on, style, sel }) => <Pressable onPress={safe(on)} style={[st.btn, style, sel === false && st.btn2]}><Text style={st.btnTxt}>{sel ? '✓ ' : ''}{t}</Text></Pressable>; // sel: an option of a toggle, chosen or not
+const Btn = ({ t, on, style, sel, one }) => <Pressable onPress={safe(on)} style={[st.btn, style, sel === false && st.btn2]}><Text style={st.btnTxt} {...(one && { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 })}>{sel ? '✓ ' : ''}{t}</Text></Pressable>; // sel: an option of a toggle, chosen or not; one: kept on one line (shrinks to fit)
 const Ico = ({ n, on, style, size = 24, r }) => <Pressable ref={r} onPress={safe(on)} style={[st.btn, style]}><MaterialIcons name={n} size={size} color={C.on} /></Pressable>;
 function Num({ label, v, set, max = 999, min = 1, step = 1, fmt }) { // fmt: shows fmt(v) instead of an input, and the arrows wrap around
   const [typed, setTyped] = useState(null); // the text while it is being typed: only a number in range is taken, the rest waits
@@ -330,11 +330,11 @@ function Num({ label, v, set, max = 999, min = 1, step = 1, fmt }) { // fmt: sho
 // Tutorial on the live app (first launch, and «شرح التطبيق» in the settings): each step points at a button. [button, title, text]
 const TOUR = [
   [null, 'مرحبًا بك في القرآن الكريم يوميًا', 'جولة سريعة تعرّفك على أزرار التطبيق. اضغط «التالي» للانتقال بين الخطوات.'],
-  ['menu', 'الفهرس', 'قائمة السور: ابحث باسم السورة، أو اكتب رقم الصفحة لتنتقل إليها مباشرة. وفيه «العلامات» المحفوظة.'],
+  ['menu', 'الفهرس', 'قائمة السور: ابحث باسم السورة، أو اكتب رقم الصفحة لتنتقل إليها مباشرة. وفيه «العلامات المرجعية» المحفوظة.'],
   ['search', 'البحث', 'اكتب كلمة أو جزءًا من آية أو اسم سورة، فتظهر النتائج وعددها. اضغط على نتيجة لتفتح صفحتها.'],
   ['share', 'مشاركة الصفحة', 'يشارك صورة واضحة للصفحة الحالية، فيها الآيات فقط.'],
   ['counter', 'العداد اليومي', 'بعد أن تقرأ الصفحة اضغطه لتُحسب من هدفك اليومي. الرقم عليه هو عدد صفحات اليوم.'],
-  ['mark', 'العلامة', 'تحفظ الآية المحددة (أو أول الصفحة) علامةَ قراءة أو حفظ أو ملاحظة. تجد علاماتك في «الفهرس» ← «العلامات».'],
+  ['mark', 'العلامة', 'تحفظ الآية المحددة (أو أول الصفحة) علامةَ قراءة أو حفظ أو ملاحظة. تجد علاماتك في «الفهرس» ← «العلامات المرجعية».'],
   ['menu-book', 'التفسير', 'يعرض التفسير الميسر لآيات الصفحة.'],
   ['settings', 'الإعدادات', 'شكل الصفحة (الصفحة كاملة أو خط كبير)، واتجاه التقليب، والألوان، والهدف اليومي، والتنبيهات، وتحميل المصحف ليعمل بدون إنترنت.'],
   [null, 'الصفحة', 'اسحب لتقليب الصفحات. اضغط على آية لتحديدها، واضغط عليها مطوّلًا لمشاركة نصها.'],
@@ -740,7 +740,7 @@ function App() {
       <Modal visible={modal === 'index'} onRequestClose={() => setModal(null)}>
         <SafeAreaProvider><SafeAreaView style={st.modal}>
           <View style={{ flexDirection: 'row-reverse', gap: 8, paddingHorizontal: 12 }}>
-            {[['s', 'السورة'], ['p', 'الصفحة'], ['m', 'العلامات']].map(([id, t]) => <Btn key={id} t={t} on={() => { setItab(id); setIq(''); }} style={{ flex: 1 }} sel={itab === id} />)}
+            {[['s', 'السورة'], ['p', 'الصفحة'], ['m', 'العلامات المرجعية']].map(([id, t]) => <Btn key={id} t={t} one on={() => { setItab(id); setIq(''); }} style={{ flex: 1, paddingHorizontal: 6 }} sel={itab === id} />)}
           </View>
           {itab !== 'm' && <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, padding: 12 }}>
             <TextInput key={itab} autoFocus={itab === 'p'} style={[st.input, { flex: 1, textAlign: 'right' }]} keyboardType={itab === 'p' ? 'numeric' : 'default'} placeholderTextColor={C.btn2}
