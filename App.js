@@ -1,5 +1,5 @@
 import { Component, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, ImageBackground, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
+import { ActivityIndicator, Alert, Image, Platform, ImageBackground, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
@@ -18,6 +18,7 @@ import { ALL, indexOf, buildSteps, toTracks, hasSurah, startPlaylist, downloadAl
 import { loadSettings, saveSettings } from './settings';
 import { refreshWidget } from './widget';
 import * as MASR from './masr';
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 
 const ar = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const F = 'AmiriQuran_400Regular';
@@ -30,6 +31,12 @@ let masr = false, START = START_MD;
 const pageOf = (k) => (masr ? MASR.PAGE[k] : ALL[k].page); // page index where ayah k starts
 const applyEdition = (e) => { masr = e === 'masr'; START = masr ? MASR.START : START_MD; };
 const FIRST = Q.surahs.map((_, i) => indexOf(i + 1, 1)); // first ayah of each surah
+// The phone's own time picker (on the web, where it does not exist: a prompt), then done([hour, minute]).
+const pickTime = ([h, m], done) => {
+  if (Platform.OS === 'web') { const t = prompt('الوقت (ساعة:دقيقة، ٢٤ ساعة)', `${h}:${m}`)?.match(/(\d+):(\d+)/); return t && done([+t[1] % 24, +t[2] % 60]); }
+  const value = new Date(); value.setHours(h, m, 0, 0);
+  DateTimePickerAndroid.open({ value, mode: 'time', is24Hour: false, onChange: (e, d) => e.type === 'set' && d && done([d.getHours(), d.getMinutes()]) });
+};
 const MARKS = { read: 'قراءة', hifz: 'حفظ', note: 'ملاحظة' }; // bookmark kinds
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const DEFAULT = { theme: 'light', times: DEFAULT_TIMES, tafsir: 16, reminders: true, goal: 2, streak: 0, read: {}, rate: 1, audio: true, mode: 'normal', reciter: 'Husary_64kbps', downloaded: {} };
@@ -651,6 +658,7 @@ function App() {
     update({ ed: e });
     if (masr && !cfg.masr2 && mdl == null) getMasr();
   };
+  const setTimes = (times) => update({ times: [...times].sort((a, b) => a[0] * 60 + a[1] - b[0] * 60 - b[1]) });
   const getReciter = (f) => { if (!queue.includes(f)) { setQueue((q) => [...q, f]); if (cfg.dlp?.[f] == null) update({ dlp: { ...cfg.dlp, [f]: 0 } }); } };
   const pauseReciter = (f) => { setQueue((q) => q.filter((x) => x !== f)); if (running.current === f) cancel.current = true; };
   const clearReciter = (r) => Alert.alert('مسح التحميل', `مسح صوت ${r.name} من الموبايل؟`, [{ text: 'إلغاء', style: 'cancel' }, { text: 'مسح', style: 'destructive', onPress: () => {
@@ -878,14 +886,15 @@ function App() {
           </View>
           <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>لو فتحت المصحف، باقي تنبيهات اليوم لا تُرسل</Text>
           {cfg.reminders && <>
-            <Num label="عدد التنبيهات في اليوم" v={cfg.times.length} max={5}
-              set={(n) => update({ times: n < cfg.times.length ? cfg.times.slice(0, n) : [...cfg.times, ...Array(n - cfg.times.length).fill([18, 0])] })} />
-            {cfg.times.map(([h, m], i) => (
-              <View key={i} style={{ marginTop: 4 }}>
-                <Num label={`التنبيه ${ar(i + 1)}: الساعة`} v={h} max={23} fmt={(x) => `${ar(x % 12 || 12)} ${x < 12 ? 'ص' : 'م'}`} set={(v) => update({ times: cfg.times.map((t, j) => (j === i ? [v, m] : t)) })} />
-                <Num label="الدقيقة" v={m} max={55} step={5} fmt={(x) => ar(String(x).padStart(2, '0'))} set={(v) => update({ times: cfg.times.map((t, j) => (j === i ? [h, v] : t)) })} />
+            {cfg.times.map(([h, m], i) => ( // tap the time: the phone's clock picks a new one
+              <View key={i} style={[st.field, { marginTop: 8 }]}>
+                <Pressable onPress={() => pickTime([h, m], (t) => setTimes(cfg.times.map((x, j) => (j === i ? t : x))))} style={{ flex: 1 }}>
+                  <Text style={[st.pickTxt, { fontSize: 20, textAlign: 'right', paddingVertical: 8 }]}>{ar(h % 12 || 12)}:{ar(String(m).padStart(2, '0'))} {h < 12 ? 'ص' : 'م'}</Text>
+                </Pressable>
+                {cfg.times.length > 1 && <Pressable hitSlop={8} onPress={() => setTimes(cfg.times.filter((_, j) => j !== i))} style={{ padding: 8 }}><MaterialIcons name="delete-outline" size={26} color={C.red} /></Pressable>}
               </View>
             ))}
+            {cfg.times.length < 5 && <Btn t="+ إضافة تنبيه" on={() => pickTime([18, 0], (t) => setTimes([...cfg.times, t]))} style={st.btn2} />}
           </>}
           <Text style={st.sub}>المداومة</Text>
           <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6 }}>
