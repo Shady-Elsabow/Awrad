@@ -1,5 +1,5 @@
 import { Component, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Platform, ImageBackground, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Image, Platform, ImageBackground, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
@@ -466,11 +466,15 @@ function App() {
     Vibration.vibrate(count + 1 === cfg.goal ? [0, 40, 80, 40, 80, 90] : [0, 35, 70, 35]); // longer when the daily goal is reached
   });
   useEffect(() => { visit(page.current); }, []);
-  // Rebuilt on every app open: opening the mushaf counts as today's reading, so today's remaining reminders are dropped.
+  // Reminders: rebuilt on every app open, on coming back to the app (it may have waited in the background since another
+  // day) and when pages are marked «تم»; once today's goal is reached, today's remaining reminders are dropped.
+  const doneToday = (cfg.read?.[dayKey()] || []).length >= cfg.goal;
   useEffect(() => { // waits for the tutorial to finish, so the notification permission prompt does not cover it
     if (!cfg.tutorial) return;
-    const t = setTimeout(() => setReminders(cfg.reminders, cfg.times).catch((e) => console.warn(e)), 800); return () => clearTimeout(t);
-  }, [cfg.reminders, cfg.times, cfg.tutorial]);
+    const set = () => setReminders(cfg.reminders, cfg.times, (cfg.read?.[dayKey()] || []).length >= cfg.goal).catch((e) => console.warn(e));
+    const t = setTimeout(set, 800), sub = AppState.addEventListener('change', (s) => s === 'active' && set());
+    return () => { clearTimeout(t); sub.remove(); };
+  }, [cfg.reminders, cfg.times, cfg.tutorial, doneToday]);
   useEffect(() => { const t = setTimeout(refreshWidget, 500); return () => clearTimeout(t); }, [cfg.read, cfg.goal, cfg.streak, cfg.theme]); // keep the home-screen widget in sync
   const mark = cur ?? cfg.last; // highlighted ayah: the one playing, else the last one tapped/played
 
@@ -884,7 +888,7 @@ function App() {
             <Btn t="مفعّل" on={() => update({ reminders: true })} style={{ flex: 1 }} sel={cfg.reminders} />
             <Btn t="متوقف" on={() => update({ reminders: false })} style={{ flex: 1 }} sel={!cfg.reminders} />
           </View>
-          <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>لو فتحت المصحف، باقي تنبيهات اليوم لا تُرسل</Text>
+          <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>لو أكملت هدف اليوم (بزر «تم»)، باقي تنبيهات اليوم لا تُرسل</Text>
           {cfg.reminders && <>
             {cfg.times.map(([h, m], i) => ( // tap the time: the phone's clock picks a new one
               <View key={i} style={[st.field, { marginTop: 8 }]}>
