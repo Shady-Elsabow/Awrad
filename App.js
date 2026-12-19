@@ -468,10 +468,12 @@ function App() {
   useEffect(() => { visit(page.current); }, []);
   // Reminders: rebuilt on every app open, on coming back to the app (it may have waited in the background since another
   // day) and when pages are marked «تم»; once today's goal is reached, today's remaining reminders are dropped.
-  const doneToday = (cfg.read?.[dayKey()] || []).length >= cfg.goal;
+  // The reminder day runs 04:00 → 04:00 (reminders.js), so before 04:00 the pages marked yesterday count too.
+  const goalDone = () => [dayKey(), ...(new Date().getHours() < 4 ? [dayKey(1)] : [])].reduce((n, d) => n + (cfg.read?.[d] || []).length, 0) >= cfg.goal;
+  const doneToday = goalDone();
   useEffect(() => { // waits for the tutorial to finish, so the notification permission prompt does not cover it
     if (!cfg.tutorial) return;
-    const set = () => setReminders(cfg.reminders, cfg.times, (cfg.read?.[dayKey()] || []).length >= cfg.goal).catch((e) => console.warn(e));
+    const set = () => setReminders(cfg.reminders, cfg.times, goalDone()).catch((e) => console.warn(e));
     const t = setTimeout(set, 800), sub = AppState.addEventListener('change', (s) => s === 'active' && set());
     return () => { clearTimeout(t); sub.remove(); };
   }, [cfg.reminders, cfg.times, cfg.tutorial, doneToday]);
