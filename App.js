@@ -428,7 +428,7 @@ function App() {
   const tracks = useRef([]);
   const cont = useRef(null); // set while playing surah by surah (not a repeat range)
   const list = useRef();
-  const page = useRef(cfg.last != null && ALL[cfg.last] ? pageOf(cfg.last) : 0); // opens on the last ayah
+  const page = useRef(ALL[cfg.at ?? cfg.last] ? pageOf(cfg.at ?? cfg.last) : 0); // opens on the last page seen
   const [gen, setGen] = useState(0);
   const pl = useAudioPlaylist({ updateInterval: 500 + gen % 2 }); // gen: makes a new native player after an error (see failAt)
   const status = useAudioPlaylistStatus(pl);
@@ -447,9 +447,8 @@ function App() {
   // user taps the green "تم" tab on it (tapping again un-marks it).
   const [pg, setPg] = useState(0); // current page index, for the "تم" tab
   const visit = (p) => { setPg(p); setCfg((o) => {
-    const today = dayKey();
-    if (o.streakDay === today) return o;
-    const n = { ...o, streakDay: today, streak: o.streakDay === dayKey(1) ? (o.streak || 0) + 1 : 1 };
+    const today = dayKey(); // at: first ayah of the page, so the app reopens here (in either edition)
+    const n = { ...o, at: START[p], ...(o.streakDay !== today && { streakDay: today, streak: o.streakDay === dayKey(1) ? (o.streak || 0) + 1 : 1 }) };
     saveSettings(n); return n;
   }); };
   const toggleRead = (p) => setCfg((o) => {
