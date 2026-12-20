@@ -319,7 +319,7 @@ function Ring({ p, size = 34, w = 3, color, children }) {
     </View>);
 }
 
-const Btn = ({ t, on, style, sel, one }) => <Pressable onPress={safe(on)} style={[st.btn, style, sel === false && st.btn2]}><Text style={st.btnTxt} {...(one && { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 })}>{sel && !one ? '✓ ' : ''}{t}</Text></Pressable>; // sel: an option of a toggle, chosen or not; one: kept on one line (shrinks to fit)
+const Btn = ({ t, on, style, sel, one }) => <Pressable onPress={safe(on)} style={[st.btn, style, sel === false && st.btn2]}><Text style={[st.btnTxt, one && { fontSize: 14 }]} {...(one && { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 })}>{sel && !one ? '✓ ' : ''}{t}</Text></Pressable>; // sel: an option of a toggle, chosen or not; one: kept on one line (shrinks to fit)
 const Ico = ({ n, on, style, size = 24, r }) => <Pressable ref={r} onPress={safe(on)} style={[st.btn, style]}><MaterialIcons name={n} size={size} color={C.on} /></Pressable>;
 function Num({ label, v, set, max = 999, min = 1, step = 1, fmt }) { // fmt: shows fmt(v) instead of an input, and the arrows wrap around
   const [typed, setTyped] = useState(null); // the text while it is being typed: only a number in range is taken, the rest waits
@@ -753,8 +753,8 @@ function App() {
 
       <Modal visible={modal === 'index'} onRequestClose={() => setModal(null)}>
         <SafeAreaProvider><SafeAreaView style={st.modal}>
-          <View style={{ flexDirection: 'row-reverse', gap: 8, paddingHorizontal: 12 }}>
-            {[['s', 'السورة'], ['j', 'الجزء'], ['p', 'الصفحة'], ['m', 'العلامات المرجعية']].map(([id, t]) => <Btn key={id} t={t} one on={() => { setItab(id); setIq(''); }} style={{ flex: 1, paddingHorizontal: 6 }} sel={itab === id} />)}
+          <View style={{ flexDirection: 'row-reverse', gap: 6, paddingHorizontal: 10 }}>
+            {[['s', 'السورة'], ['j', 'الجزء'], ['p', 'الصفحة'], ['m', 'العلامات المرجعية']].map(([id, t]) => <Btn key={id} t={t} one on={() => { setItab(id); setIq(''); }} style={{ flexGrow: 1, flexBasis: 'auto', paddingHorizontal: 8 }} sel={itab === id} />)}
           </View>
           {(itab === 's' || itab === 'p') && <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, padding: 12 }}>
             <TextInput key={itab} autoFocus={itab === 'p'} style={[st.input, { flex: 1, textAlign: 'right' }]} keyboardType={itab === 'p' ? 'numeric' : 'default'} placeholderTextColor={C.btn2}
