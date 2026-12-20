@@ -215,7 +215,7 @@ function WeekChart({ read, goal }) {
 
 const APP_LINK = 'https://play.google.com/store/apps/details?id=com.quran_kareem_daily';
 // Text of ayah k with tashkeel (from the mushaf lines), without its end-of-ayah number.
-const ayahText = (k) => Q.pages[ALL[k].page].flatMap((l) => (Array.isArray(l) ? l.filter((x) => x[0] === k).map((x) => x[1]) : [])).join(' ').replace(/\s*[٠-٩]+$/, '');
+const ayahText = (k, keep) => Q.pages[ALL[k].page].flatMap((l) => (Array.isArray(l) ? l.filter((x) => x[0] === k).map((x) => x[1]) : [])).join(' ').replace(/\s*[٠-٩]+$/, keep ? '$&' : '');
 const shareMessage = (from, to) => {
   const parts = []; for (let k = from; k <= to; k++) parts.push(`${ayahText(k)} (${ar(ALL[k].a)})`);
   const { s, a } = ALL[from], ref = from === to ? ar(a) : `${ar(a)}-${ar(ALL[to].a)}`;
@@ -839,7 +839,7 @@ function App() {
             <Text style={[st.rowTxt, { textAlign: 'right', marginTop: 6 }]}>من الآية {ar(ALL[share.from].a)}</Text>
             <Num label="إلى الآية" v={ALL[share.to].a} min={ALL[share.from].a} max={COUNT[ALL[share.from].s - 1]}
               set={(v) => setShare({ from: share.from, to: share.from + v - ALL[share.from].a })} />
-            <Text style={[st.qline, { fontSize: 18, lineHeight: 36, textAlign: 'right', marginTop: 8 }]} numberOfLines={4}>{ayahText(share.from)}{share.to > share.from ? ' …' : ''}</Text>
+            <ScrollView style={{ maxHeight: 220, marginTop: 8 }}><Text style={[st.qline, { fontSize: 18, lineHeight: 36, textAlign: 'right' }]}>{Array.from({ length: share.to - share.from + 1 }, (_, i) => ayahText(share.from + i, true)).join(' ')}</Text></ScrollView>
             <Btn t="نشر" on={() => Share.share({ message: shareMessage(share.from, share.to) }).then(() => setShare(null))} />
             <Btn t="إلغاء" on={() => setShare(null)} style={st.btn2} />
           </Pressable>}
