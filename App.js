@@ -192,6 +192,14 @@ function FlowText({ lines, cur, onAyah, onShare }) {
 
 // المداومة: local date key, d days ago
 const dayKey = (d = 0) => { const t = new Date(Date.now() - d * 864e5); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+// Khatma plan: finish the mushaf in kh.days days from kh.start; kh.pages = pages marked «تم» since then. The daily goal is
+// what was left this morning over the days left, so a missed day spreads over the days after it.
+const khPlan = (kh, todayPages) => {
+  const before = kh.pages.filter((p) => !todayPages.includes(p)), day = Math.round((new Date(dayKey()) - new Date(kh.start)) / 864e5) + 1;
+  const goal = Math.max(1, Math.ceil((Q.pages.length - before.length) / Math.max(1, kh.days - day + 1)));
+  let from = 0; while (before.includes(from)) from++;
+  return { day, goal, from, to: Math.min(Q.pages.length - 1, from + goal - 1), done: kh.pages.length >= Q.pages.length };
+};
 const DAYS = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
 // Last 7 days: percent of the daily page goal that was read (distinct pages opened that day).
 function WeekChart({ read, goal }) {
@@ -340,10 +348,10 @@ const TOUR = [
   ['menu', 'الفهرس', 'فيه أربعة أقسام: «السورة» للبحث باسم السورة، و«الجزء» لقائمة الأجزاء والأحزاب وأرباعها، و«الصفحة» لتكتب رقم الصفحة وتنتقل إليها، و«العلامات المرجعية» المحفوظة.'],
   ['search', 'البحث', 'اكتب كلمة أو جزءًا من آية أو اسم سورة، فتظهر النتائج وعددها. اضغط على نتيجة لتفتح صفحتها.'],
   ['share', 'مشاركة الصفحة', 'يشارك صورة واضحة للصفحة الحالية، فيها الآيات فقط.'],
-  ['counter', 'العداد اليومي', 'بعد أن تقرأ الصفحة اضغطه لتُحسب من هدفك اليومي. الرقم عليه هو عدد صفحات اليوم.'],
+  ['counter', 'العداد اليومي', 'بعد أن تقرأ الصفحة اضغطه لتُحسب من هدفك اليومي. الرقم عليه هو عدد صفحات اليوم. ولو بدأت «خطة الختمة» من الإعدادات، اضغطه مطوّلًا لترى ورد اليوم.'],
   ['mark', 'العلامة', 'تحفظ الآية المحددة (أو أول الصفحة) علامةَ قراءة أو حفظ أو ملاحظة. تجد علاماتك في «الفهرس» ← «العلامات المرجعية».'],
   ['menu-book', 'التفسير', 'يعرض التفسير الميسر لآيات الصفحة.'],
-  ['settings', 'الإعدادات', 'طبعة المصحف (مصحف المدينة أو مصحف مصر)، وشكل الصفحة (الصفحة كاملة أو خط كبير)، واتجاه التقليب، والألوان، والهدف اليومي، والتنبيهات، وتحميل المصحف ليعمل بدون إنترنت.'],
+  ['settings', 'الإعدادات', 'طبعة المصحف (مصحف المدينة أو مصحف مصر)، وشكل الصفحة (الصفحة كاملة أو خط كبير)، واتجاه التقليب، والألوان، والهدف اليومي، وخطة الختمة، والتنبيهات، وتحميل المصحف ليعمل بدون إنترنت.'],
   [null, 'الصفحة', 'اسحب لتقليب الصفحات. اضغط على آية لتحديدها، واضغط عليها مطوّلًا لمشاركة نصها، ويمكنك اختيار آخر آية لتشارك أكثر من آية.'],
   ['hp', 'السماعة', 'تُظهر شريط الصوت أو تخفيه. ويستمر الصوت حتى لو أخفيت الشريط.'],
   ['reciter', 'القارئ', 'اضغط لاختيار القارئ أو البحث باسمه.'],
@@ -407,6 +415,7 @@ function App() {
   const [rq, setRq] = useState(''); // reciter search text
   const [sq, setSq] = useState(null); // ayah search text; null: the search bar is closed
   const [found, setFound] = useState(null); // ayah search results (ayah indexes)
+  const [khDays, setKhDays] = useState(30);
   const [itab, setItab] = useState('s'); // index tab: 's' surah by name | 'p' page by number | 'm' bookmarks
   const [markAt, setMarkAt] = useState(null); // ayah being bookmarked (the bookmark sheet is open)
   const [note, setNote] = useState(null); // note text while «ملاحظة» is being written
@@ -455,7 +464,8 @@ function App() {
     const today = dayKey(), pages = o.read?.[today] || [];
     const read = {}; for (let d = 1; d < 8; d++) if (o.read?.[dayKey(d)]) read[dayKey(d)] = o.read[dayKey(d)];
     read[today] = pages.includes(p) ? pages.filter((x) => x !== p) : [...pages, p];
-    const n = { ...o, read }; saveSettings(n); return n;
+    const kh = o.kh && { ...o.kh, pages: read[today].includes(p) ? [...new Set([...o.kh.pages, p])] : o.kh.pages.filter((x) => x !== p) };
+    const n = { ...o, read, ...(kh && { kh }) }; saveSettings(n); return n;
   });
   const readToday = (cfg.read?.[dayKey()] || []).includes(pg);
   const onDone = safe(() => { // "تم": count the page, a light celebration buzz
@@ -465,6 +475,9 @@ function App() {
     Vibration.vibrate(count + 1 === cfg.goal ? [0, 40, 80, 40, 80, 90] : [0, 35, 70, 35]); // longer when the daily goal is reached
   });
   useEffect(() => { visit(page.current); }, []);
+  const kp = cfg.kh && khPlan(cfg.kh, cfg.read?.[dayKey()] || []);
+  useEffect(() => { if (kp && kp.goal !== cfg.goal) update({ goal: kp.goal }); }, [kp?.goal]); // the khatma sets the daily goal
+  const khWard = () => Alert.alert('ورد اليوم', kp.done ? 'تمت الختمة، تقبّل الله منك' : `من صفحة ${ar(kp.from + 1)} إلى صفحة ${ar(kp.to + 1)}`, [{ text: 'إغلاق' }, ...(kp.done ? [] : [{ text: 'اذهب', onPress: () => go(kp.from + 1) }])]);
   // Reminders: rebuilt on every app open, on coming back to the app (it may have waited in the background since another
   // day) and when pages are marked «تم»; once today's goal is reached, today's remaining reminders are dropped.
   // The reminder day runs 04:00 → 04:00 (reminders.js), so before 04:00 the pages marked yesterday count too.
@@ -691,7 +704,7 @@ function App() {
           [['counter', onDone], ['mark', () => setMarkAt(cfg.last != null && pageOf(cfg.last) === pg ? cfg.last : START[pg])], ['menu-book', () => setModal('tafsir')], ['settings', () => setModal('settings')]]].map((g, gi) => (
           <View key={gi} style={{ flexDirection: 'row-reverse' }}>
             {g.map(([id, on]) => (
-              <Pressable key={id} ref={spot(id)} onPress={safe(on)} hitSlop={4} style={{ padding: 8 * k }}>
+              <Pressable key={id} ref={spot(id)} onPress={safe(on)} onLongPress={id === 'counter' && kp ? khWard : undefined} hitSlop={4} style={{ padding: 8 * k }}>
                 {id === 'mark' ? <MaterialIcons name={marked ? 'bookmark' : 'bookmark-border'} size={24} color={marked ? C.red : C.accent} />
                   : <MaterialIcons name={id === 'counter' ? (readToday ? 'check-circle' : 'task-alt') : id} size={24} color={C.accent} />}
                 {id === 'counter' && <View style={st.badge}><Text style={st.badgeTxt} maxFontSizeMultiplier={1}>{ar((cfg.read?.[dayKey()] || []).length)}</Text></View>}
@@ -917,9 +930,21 @@ function App() {
             <MaterialCommunityIcons name="palm-tree" size={28} color={C.accent} />
             <Text style={st.rowTxt}>{ar(cfg.streak || 0)} يوم متواصل</Text>
           </View>
-          <Num label="الهدف اليومي (صفحات)" v={cfg.goal} max={604} set={(v) => update({ goal: Math.max(1, v) })} />
+          {kp ? <Text style={[st.rowTxt, { textAlign: 'right', marginTop: 10 }]}>الهدف اليومي: {ar(cfg.goal)} صفحة (من خطة الختمة)</Text>
+            : <Num label="الهدف اليومي (صفحات)" v={cfg.goal} max={604} set={(v) => update({ goal: Math.max(1, v) })} />}
           <Text style={[st.rowTxt, { textAlign: 'right', marginTop: 10 }]}>التزامك بالهدف آخر ٧ أيام</Text>
           <WeekChart read={cfg.read || {}} goal={cfg.goal} />
+          <Text style={st.sub}>خطة الختمة</Text>
+          {!kp ? <>
+            <Num label="أختم المصحف في (أيام)" v={khDays} min={1} max={604} set={setKhDays} />
+            <Btn t="ابدأ الختمة" on={() => update({ kh: { days: khDays, start: dayKey(), pages: [] } })} />
+          </> : <>
+            <Text style={[st.rowTxt, { textAlign: 'right' }]}>{kp.done ? 'تمت الختمة، تقبّل الله منك' : `اليوم ${ar(Math.min(kp.day, cfg.kh.days))} من ${ar(cfg.kh.days)} - قرأت ${ar(cfg.kh.pages.length)} من ${ar(Q.pages.length)} صفحة`}</Text>
+            {!kp.done && <Text style={[st.rowTxt, { textAlign: 'right' }]}>ورد اليوم: من صفحة {ar(kp.from + 1)} إلى صفحة {ar(kp.to + 1)}</Text>}
+            {!kp.done && <Btn t="اذهب لورد اليوم" on={() => go(kp.from + 1)} />}
+            <Btn t={kp.done ? 'ختمة جديدة' : 'إلغاء الختمة'} on={() => update({ kh: null })} style={st.btn2} />
+            <Text style={st.findRef}>اضغط مطوّلًا على العداد أعلى الصفحة لترى ورد اليوم.</Text>
+          </>}
           <Btn t="إغلاق" on={() => setModal(null)} style={[st.btn2, { marginTop: 24 }]} />
           <Text style={[st.findRef, { textAlign: 'center', marginTop: 16, lineHeight: 20 }]}>{'المصادر: نص المصحف وخطوطه والتفسير الميسر من مجمع الملك فهد لطباعة المصحف الشريف (عبر quran.com)\nصفحات مصحف مصر من تطبيق وزارة الأوقاف المصرية\nالتلاوات من everyayah.com و mp3quran.net\nنص البحث في الآيات من مشروع تنزيل tanzil.net'}</Text>
         </ScrollView></SafeAreaView></SafeAreaProvider>
