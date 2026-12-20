@@ -319,7 +319,7 @@ function Ring({ p, size = 34, w = 3, color, children }) {
     </View>);
 }
 
-const Btn = ({ t, on, style, sel, one }) => <Pressable onPress={safe(on)} style={[st.btn, style, sel === false && st.btn2]}><Text style={st.btnTxt} {...(one && { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 })}>{sel ? '✓ ' : ''}{t}</Text></Pressable>; // sel: an option of a toggle, chosen or not; one: kept on one line (shrinks to fit)
+const Btn = ({ t, on, style, sel, one }) => <Pressable onPress={safe(on)} style={[st.btn, style, sel === false && st.btn2]}><Text style={st.btnTxt} {...(one && { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 })}>{sel && !one ? '✓ ' : ''}{t}</Text></Pressable>; // sel: an option of a toggle, chosen or not; one: kept on one line (shrinks to fit)
 const Ico = ({ n, on, style, size = 24, r }) => <Pressable ref={r} onPress={safe(on)} style={[st.btn, style]}><MaterialIcons name={n} size={size} color={C.on} /></Pressable>;
 function Num({ label, v, set, max = 999, min = 1, step = 1, fmt }) { // fmt: shows fmt(v) instead of an input, and the arrows wrap around
   const [typed, setTyped] = useState(null); // the text while it is being typed: only a number in range is taken, the rest waits
@@ -754,9 +754,9 @@ function App() {
       <Modal visible={modal === 'index'} onRequestClose={() => setModal(null)}>
         <SafeAreaProvider><SafeAreaView style={st.modal}>
           <View style={{ flexDirection: 'row-reverse', gap: 8, paddingHorizontal: 12 }}>
-            {[['s', 'السورة'], ['p', 'الصفحة'], ['m', 'العلامات المرجعية']].map(([id, t]) => <Btn key={id} t={t} one on={() => { setItab(id); setIq(''); }} style={{ flex: 1, paddingHorizontal: 6 }} sel={itab === id} />)}
+            {[['s', 'السورة'], ['j', 'الجزء'], ['p', 'الصفحة'], ['m', 'العلامات المرجعية']].map(([id, t]) => <Btn key={id} t={t} one on={() => { setItab(id); setIq(''); }} style={{ flex: 1, paddingHorizontal: 6 }} sel={itab === id} />)}
           </View>
-          {itab !== 'm' && <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, padding: 12 }}>
+          {(itab === 's' || itab === 'p') && <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, padding: 12 }}>
             <TextInput key={itab} autoFocus={itab === 'p'} style={[st.input, { flex: 1, textAlign: 'right' }]} keyboardType={itab === 'p' ? 'numeric' : 'default'} placeholderTextColor={C.btn2}
               placeholder={itab === 'p' ? `رقم الصفحة من ١ إلى ${ar(Q.pages.length)}` : 'ابحث باسم السورة'} value={iq} onChangeText={setIq} onSubmitEditing={itab === 'p' ? goPage : undefined} />
             {itab === 'p' && <Btn t="اذهب" on={goPage} style={{ marginTop: 0 }} />}
@@ -772,6 +772,17 @@ function App() {
                 </View>
                 <Pressable hitSlop={8} onPress={() => update({ marks: marks.filter((x) => x !== m) })}><MaterialIcons name="delete-outline" size={24} color={C.red} /></Pressable>
               </Pressable>); }} />}
+          {itab === 'j' && <FlatList data={Q.qs} keyExtractor={(k) => String(k)} contentContainerStyle={{ padding: 12, paddingBottom: 40 }}
+            renderItem={({ item: k, index: i }) => (<View>
+              {i % 8 === 0 && <View style={st.juzBar}><Text style={st.juzTxt}>الجزء {juzName(i / 8 + 1)}</Text></View>}
+              {i % 4 === 0 && <View style={st.hizbRow}><Text style={st.hizbTxt}>الحزب {ar(i / 4 + 1)}</Text><View style={st.hizbLine} /></View>}
+              <Pressable onPress={() => { update({ last: k }); go(pageOf(k) + 1); }} style={st.qCard}>
+                <MaterialCommunityIcons name={['circle-outline', 'circle-slice-2', 'circle-slice-4', 'circle-slice-6'][i % 4]} size={30} color={C.accent} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[st.qline, { fontSize: 18, lineHeight: 34, textAlign: 'right' }]} numberOfLines={1}>{ayahText(k)}</Text>
+                  <Text style={st.findRef}>{Q.surahs[ALL[k].s - 1][0]} : {ar(ALL[k].a)}  |  الصفحات من {ar(pageOf(k) + 1)} إلى {ar(i < 239 ? pageOf(Q.qs[i + 1]) + 1 : Q.pages.length)}</Text>
+                </View>
+              </Pressable></View>)} />}
           {itab === 's' && <FlatList key={iq ? 'search' : 'all'} data={searchReciters(SURAHS, iq)} keyExtractor={(x) => String(x.i)} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled"
             ListEmptyComponent={<Text style={[st.rowTxt, { textAlign: 'center', marginTop: 24 }]}>لا توجد سورة بهذا الاسم</Text>}
             renderItem={({ item: { name, i } }) => (
@@ -970,6 +981,12 @@ const makeStyles = (C) => StyleSheet.create({
   findCount: { fontSize: 13, fontWeight: 'bold', color: C.accent, textAlign: 'right', padding: 10 },
   findItem: { paddingVertical: 8, paddingHorizontal: 14, borderTopWidth: 1, borderColor: C.sep },
   findRef: { fontSize: 12, color: C.accent, textAlign: 'right' },
+  juzBar: { backgroundColor: C.bar, borderRadius: 12, paddingVertical: 8, marginTop: 6 },
+  juzTxt: { fontFamily: F, fontSize: 20, color: C.on, textAlign: 'center' },
+  hizbRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, marginVertical: 10 },
+  hizbTxt: { fontSize: 16, color: C.accent },
+  hizbLine: { flex: 1, height: 2, backgroundColor: C.line },
+  qCard: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, backgroundColor: C.soft, borderRadius: 10, padding: 12, marginBottom: 10 },
   top: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 2, borderBottomWidth: 1, borderColor: C.line, backgroundColor: C.bg },
   badge: { position: 'absolute', top: 0, left: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 3, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }, // pages read today
   badgeTxt: { color: C.onAccent, fontSize: 11, fontWeight: 'bold', lineHeight: 16 },
