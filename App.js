@@ -18,7 +18,6 @@ import { ALL, indexOf, buildSteps, toTracks, hasSurah, startPlaylist, downloadAl
 import { loadSettings, saveSettings } from './settings';
 import { refreshWidget } from './widget';
 import * as MASR from './masr';
-import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 
 const ar = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const F = 'AmiriQuran_400Regular';
@@ -32,11 +31,6 @@ const pageOf = (k) => (masr ? MASR.PAGE[k] : ALL[k].page); // page index where a
 const applyEdition = (e) => { masr = e === 'masr'; START = masr ? MASR.START : START_MD; };
 const FIRST = Q.surahs.map((_, i) => indexOf(i + 1, 1)); // first ayah of each surah
 // The phone's own time picker (on the web, where it does not exist: a prompt), then done([hour, minute]).
-const pickTime = ([h, m], done) => {
-  if (Platform.OS === 'web') { const t = prompt('الوقت (ساعة:دقيقة، ٢٤ ساعة)', `${h}:${m}`)?.match(/(\d+):(\d+)/); return t && done([+t[1] % 24, +t[2] % 60]); }
-  const value = new Date(); value.setHours(h, m, 0, 0);
-  DateTimePickerAndroid.open({ value, mode: 'time', is24Hour: false, onChange: (e, d) => e.type === 'set' && d && done([d.getHours(), d.getMinutes()]) });
-};
 const MARKS = { read: 'قراءة', hifz: 'حفظ', note: 'ملاحظة' }; // bookmark kinds
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const DEFAULT = { theme: 'light', times: DEFAULT_TIMES, tafsir: 16, reminders: true, goal: 2, streak: 0, read: {}, rate: 1, audio: true, mode: 'normal', reciter: 'Husary_64kbps', downloaded: {} };
@@ -414,6 +408,7 @@ function App() {
   const [rq, setRq] = useState(''); // reciter search text
   const [sq, setSq] = useState(null); // ayah search text; null: the search bar is closed
   const [found, setFound] = useState(null); // ayah search results (ayah indexes)
+  const [tp, setTp] = useState(null); // the reminder time being picked: { h, m, done }
   const [khDays, setKhDays] = useState(30), [tfOpen, setTfOpen] = useState(false);
   const [itab, setItab] = useState('s'); // index tab: 's' surah by name | 'p' page by number | 'm' bookmarks
   const [markAt, setMarkAt] = useState(null); // ayah being bookmarked (the bookmark sheet is open)
@@ -952,13 +947,13 @@ function App() {
           {cfg.reminders && <>
               {cfg.times.map(([h, m], i) => ( // tap the time: the phone's clock picks a new one
                 <View key={i} style={[st.field, { marginTop: 8 }]}>
-                  <Pressable onPress={() => pickTime([h, m], (t) => setTimes(cfg.times.map((x, j) => (j === i ? t : x))))} style={{ flex: 1 }}>
+                  <Pressable onPress={() => setTp({ h, m, done: (t) => setTimes(cfg.times.map((x, j) => (j === i ? t : x))) })} style={{ flex: 1 }}>
                     <Text style={[st.pickTxt, { fontSize: 20, textAlign: 'right', paddingVertical: 8 }]}>{ar(h % 12 || 12)}:{ar(String(m).padStart(2, '0'))} {h < 12 ? 'ص' : 'م'}</Text>
                   </Pressable>
                   {cfg.times.length > 1 && <Pressable hitSlop={8} onPress={() => setTimes(cfg.times.filter((_, j) => j !== i))} style={{ padding: 8 }}><MaterialIcons name="delete-outline" size={26} color={C.red} /></Pressable>}
                 </View>
               ))}
-              {cfg.times.length < 5 && <Btn t="+ إضافة تنبيه" on={() => pickTime([18, 0], (t) => setTimes([...cfg.times, t]))} style={st.btn2} />}
+              {cfg.times.length < 5 && <Btn t="+ إضافة تنبيه" on={() => setTp({ h: 18, m: 0, done: (t) => setTimes([...cfg.times, t]) })} style={st.btn2} />}
             </>}
           </Card>
           <Card t="التفسير">
@@ -969,6 +964,22 @@ function App() {
           <Btn t="شرح التطبيق" on={() => { setModal(null); setTut(0); }} style={[st.btn2, { marginTop: 16 }]} />
           <Btn t="عن التطبيق" on={() => setModal('about')} style={st.btn2} />
         </ScrollView></SafeAreaView></SafeAreaProvider>
+      </Modal>
+
+      <Modal visible={!!tp} transparent animationType="fade" onRequestClose={() => setTp(null)}>
+        <Pressable style={st.dim} onPress={() => setTp(null)}>
+          {tp && <Pressable style={[st.popup, { height: 'auto', padding: 14 }]} onPress={() => {}}>
+            <Text style={[st.title, { marginTop: 0 }]}>وقت التنبيه</Text>
+            <Num label="الساعة" v={tp.h % 12} min={0} max={11} fmt={(x) => ar(x || 12)} set={(v) => setTp({ ...tp, h: v + (tp.h >= 12 ? 12 : 0) })} />
+            <Num label="الدقيقة" v={tp.m} min={0} max={55} step={5} fmt={(x) => ar(String(x).padStart(2, '0'))} set={(v) => setTp({ ...tp, m: v })} />
+            <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
+              <Btn t="صباحًا" on={() => setTp({ ...tp, h: tp.h % 12 })} style={{ flex: 1 }} sel={tp.h < 12} />
+              <Btn t="مساءً" on={() => setTp({ ...tp, h: (tp.h % 12) + 12 })} style={{ flex: 1 }} sel={tp.h >= 12} />
+            </View>
+            <Btn t="حفظ" on={() => { tp.done([tp.h, tp.m]); setTp(null); }} style={{ marginTop: 16 }} />
+            <Btn t="إلغاء" on={() => setTp(null)} style={st.btn2} />
+          </Pressable>}
+        </Pressable>
       </Modal>
 
       <Modal visible={modal === 'reciter'} transparent animationType="fade" onRequestClose={() => setModal(null)}>
