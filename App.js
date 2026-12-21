@@ -353,23 +353,16 @@ function Num({ label, v, set, max = 999, min = 1, step = 1, fmt }) { // fmt: sho
 
 // Tutorial on the live app (first launch, and «شرح التطبيق» in the settings): each step points at a button. [button, title, text]
 const TOUR = [
-  [null, 'مرحبًا بك في القرآن الكريم يوميًا', 'جولة سريعة تعرّفك على أزرار التطبيق. اضغط «التالي» للانتقال بين الخطوات.'],
-  ['menu', 'الفهرس', 'فيه أربعة أقسام: «السورة» للبحث باسم السورة، و«الجزء» لقائمة الأجزاء والأحزاب وأرباعها، و«الصفحة» لتكتب رقم الصفحة وتنتقل إليها، و«العلامات المرجعية» المحفوظة.'],
-  ['search', 'البحث', 'اكتب كلمة أو جزءًا من آية أو اسم سورة، فتظهر النتائج وعددها. اضغط على نتيجة لتفتح صفحتها.'],
-  ['share', 'مشاركة الصفحة', 'يشارك صورة واضحة للصفحة الحالية، فيها الآيات فقط.'],
-  ['counter', 'العداد اليومي', 'بعد أن تقرأ الصفحة اضغطه لتُحسب من هدفك اليومي. الرقم عليه هو عدد صفحات اليوم. ولو بدأت «خطة الختمة» من الإعدادات، اضغطه مطوّلًا لترى ورد اليوم.'],
-  ['mark', 'العلامة', 'تحفظ الآية المحددة (أو أول الصفحة) علامةَ قراءة أو حفظ أو ملاحظة. تجد علاماتك في «الفهرس» ← «العلامات المرجعية».'],
-  ['menu-book', 'التفسير', 'يعرض التفسير الميسر لآيات الصفحة.'],
-  ['settings', 'الإعدادات', 'طبعة المصحف (مصحف المدينة أو مصحف مصر)، وشكل الصفحة (الصفحة كاملة أو خط كبير)، واتجاه التقليب، والألوان، والهدف اليومي، وخطة الختمة، والتنبيهات، وتحميل المصحف ليعمل بدون إنترنت.'],
-  [null, 'الصفحة', 'اسحب لتقليب الصفحات. اضغط على آية لتحديدها، واضغط عليها مطوّلًا لمشاركة نصها، ويمكنك اختيار آخر آية لتشارك أكثر من آية.'],
-  ['hp', 'السماعة', 'تُظهر شريط الصوت أو تخفيه. ويستمر الصوت حتى لو أخفيت الشريط.'],
-  ['reciter', 'القارئ', 'اضغط لاختيار القارئ أو البحث باسمه.'],
-  ['play', 'التشغيل', 'يبدأ القراءة من الآية المحددة. والزران بجانبه للآية السابقة والتالية.'],
-  ['repeat', 'التكرار', 'لتكرار آية أو مقطع عددًا من المرات تختاره، يساعدك على الحفظ.'],
-  ['speed', 'السرعة', 'يغيّر سرعة القراءة، اضغطه أكثر من مرة.'],
-  [null, 'انتهت الجولة', 'يمكنك إعادتها في أي وقت من «الإعدادات» ثم «شرح التطبيق».'],
+  [null, 'مرحبًا بك', 'جولة قصيرة في أزرار التطبيق.'],
+  ['menu', 'الفهرس', 'انتقل لأي سورة أو جزء أو صفحة، وفيه علاماتك المرجعية.'],
+  ['search', 'البحث', 'ابحث بكلمة من آية أو باسم سورة.'],
+  ['counter', 'تم', 'اضغطه بعد قراءة الصفحة لتُحسب من هدف اليوم.'],
+  ['mark', 'علامة', 'احفظ الآية علامةَ قراءة أو حفظ أو ملاحظة.'],
+  ['settings', 'الإعدادات', 'شكل المصحف، والهدف اليومي، وخطة الختمة، والتنبيهات.'],
+  [null, 'الصفحة', 'اسحب لتقليب الصفحات. اضغط على آية لتحديدها، واضغط مطوّلًا لمشاركتها.'],
+  ['player', 'التلاوة', 'اختر القارئ، وشغّل من الآية المحددة، وكرّر للحفظ. ويمكنك إعادة هذا الشرح من «الإعدادات».'],
 ];
-const AUDIO_STEPS = ['reciter', 'play', 'repeat', 'speed']; // need the audio bar up
+const AUDIO_STEPS = ['player']; // need the audio bar up
 function Tour({ step, setStep, spots, onDone }) {
   const root = useRef(), [box, setBox] = useState({ height: 0 }), [hole, setHole] = useState(null);
   const [id, title, text] = TOUR[step], last = step === TOUR.length - 1;
@@ -753,7 +746,7 @@ function App() {
           onShare={(k) => setShare({ from: k, to: k })} />} />
       </View>
       <Animated.View style={{ height: barH }}>{/* the bar sinks when audio is off; the headphones tab stays */}
-        <View style={{ flex: 1, overflow: 'hidden' }}><View style={[st.player, { height: 74 }]}>
+        <View style={{ flex: 1, overflow: 'hidden' }}><View ref={spot('player')} collapsable={false} style={[st.player, { height: 74 }]}>
         <Lbl t=" "><Pressable ref={spot('reciter')} style={[st.rc, { width: 90 * k }]} onPress={() => { setRq(''); setModal('reciter'); }}>
           <Text style={st.rcTxt} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{reciterOf(cfg.reciter).short}</Text><MaterialIcons name="arrow-drop-up" size={20} color={C.on} />
         </Pressable></Lbl>{/* an empty name line: level with the buttons beside it */}
