@@ -1,5 +1,5 @@
-import { Component, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Image, Platform, ImageBackground, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, Switch, Linking, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
+import { Component, memo, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, AppState, Image, Platform, ImageBackground, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Switch, Linking, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
@@ -326,6 +326,9 @@ function Ring({ p, size = 34, w = 3, color, children }) {
 
 const Card = ({ t, right, children }) => <View style={st.card}><View style={st.field}><Text style={st.cardT}>{t}</Text>{right}</View>{children}</View>; // a settings group
 const Btn = ({ t, on, style, sel, one }) => <Pressable onPress={safe(on)} style={[st.btn, style, sel === false && st.btn2]}><Text style={[st.btnTxt, one && { fontSize: 14 }]} {...(one && { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 })}>{t}</Text></Pressable>; // sel: an option of a toggle, chosen (dark) or not; one: kept on one line (shrinks to fit)
+// The status bar, drawn again only when the theme changes: every redraw of StatusBar re-sends its style to Android, and the
+// app redraws twice a second (audio status), which on some phones makes the bar flicker.
+const Bar = memo(function Bar({ dark }) { return <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} backgroundColor={C.bg} />; });
 const NAMES = { menu: 'الفهرس', search: 'البحث', share: 'مشاركة', counter: 'تم', mark: 'علامة', 'menu-book': 'التفسير', settings: 'الإعدادات' }; // shown under the top-bar icons
 const Lbl = ({ t, children }) => <View style={{ alignItems: 'center' }}>{children}<Text style={st.lbl} maxFontSizeMultiplier={1}>{t}</Text></View>; // a player button with its name under it
 const Ico = ({ n, on, style, size = 24, r }) => <Pressable ref={r} onPress={safe(on)} style={[st.btn, style]}><MaterialIcons name={n} size={size} color={C.on} /></Pressable>;
@@ -693,6 +696,7 @@ function App() {
 
   return (
     <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+      <Bar dark={cfg.theme === 'dark'} />
       {/* top bar on the page colour: index, search, share on the right; counter, bookmark, tafsir, settings on the left */}
       <View style={st.top}>
         {[[['menu', () => { setIq(''); setModal('index'); }], ['search', () => setSq('')], ['share', sharePage]],
