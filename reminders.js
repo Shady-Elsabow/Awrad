@@ -27,13 +27,16 @@ export function reminderDates(times, now = new Date(), done = true) {
   return out.filter((t) => t > now).sort((a, b) => a - b);
 }
 
-// Rebuilds the schedule. Returns true when reminders are scheduled.
-export async function setReminders(on, times = DEFAULT_TIMES, done = false) {
+// Rebuilds the schedule. Returns true when reminders are scheduled. ask: may show the permission request. Not on a return
+// to the app: the request itself takes the app out of the foreground for a moment, and with permission refused the next
+// return asked again, over and over (the status bar flickered twice a second).
+export async function setReminders(on, times = DEFAULT_TIMES, done = false, ask = true) {
   if (Platform.OS === 'web') return false;
   await Notifications.cancelAllScheduledNotificationsAsync();
   if (!on || !times.length) return false;
   await Notifications.setNotificationChannelAsync('reminders', { name: 'تذكير القراءة', importance: Notifications.AndroidImportance.DEFAULT });
-  const { status } = await Notifications.requestPermissionsAsync();
+  let { status, canAskAgain } = await Notifications.getPermissionsAsync();
+  if (status !== 'granted' && ask && canAskAgain) ({ status } = await Notifications.requestPermissionsAsync());
   if (status !== 'granted') return false;
   for (const date of reminderDates(times, new Date(), done))
     await Notifications.scheduleNotificationAsync({

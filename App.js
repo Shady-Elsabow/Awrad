@@ -484,8 +484,8 @@ function App() {
   const doneToday = goalDone();
   useEffect(() => { // waits for the tutorial to finish, so the notification permission prompt does not cover it
     if (!cfg.tutorial) return;
-    const set = () => setReminders(cfg.reminders, cfg.times, goalDone()).catch((e) => console.warn(e));
-    const t = setTimeout(set, 800), sub = AppState.addEventListener('change', (s) => s === 'active' && set());
+    const set = (ask) => setReminders(cfg.reminders, cfg.times, goalDone(), ask).catch((e) => console.warn(e));
+    const t = setTimeout(() => set(true), 800), sub = AppState.addEventListener('change', (s) => s === 'active' && set(false));
     return () => { clearTimeout(t); sub.remove(); };
   }, [cfg.reminders, cfg.times, cfg.tutorial, doneToday]);
   useEffect(() => { const t = setTimeout(refreshWidget, 500); return () => clearTimeout(t); }, [cfg.read, cfg.goal, cfg.streak, cfg.theme]); // keep the home-screen widget in sync
