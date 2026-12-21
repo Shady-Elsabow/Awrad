@@ -3,7 +3,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-export const DEFAULT_TIMES = [[12, 30], [20, 0], [2, 0]]; // approx. Dhuhr, Isha, late night
+export const DEFAULT_TIMES = [[8, 0], [21, 0]]; // morning and evening, when reminder apps usually send
 const DAY_START = 4; // a reminder "day" runs 04:00 → 04:00, so a 02:00 reminder belongs to the previous day
 const DAYS_AHEAD = 30;
 
