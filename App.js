@@ -193,10 +193,10 @@ function FlowText({ lines, cur, onAyah, onShare }) {
 // المداومة: local date key, d days ago
 const dayKey = (d = 0) => { const t = new Date(Date.now() - d * 864e5); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
 // Khatma plan: finish the mushaf in kh.days days from kh.start; kh.pages = pages marked «تم» since then. The daily goal is
-// what was left this morning over the days left, so a missed day spreads over the days after it.
+// what was left this morning over the days left (rounded down, the rest on the last day), so a missed day spreads over the days after it.
 const khPlan = (kh, todayPages) => {
   const before = kh.pages.filter((p) => !todayPages.includes(p)), day = Math.round((new Date(dayKey()) - new Date(kh.start)) / 864e5) + 1;
-  const goal = Math.max(1, Math.ceil((Q.pages.length - before.length) / Math.max(1, kh.days - day + 1)));
+  const left = Q.pages.length - before.length, daysLeft = kh.days - day + 1, rest = Q.pages.length % kh.days, goal = Math.max(1, daysLeft > 1 ? Math.floor((left - rest) / daysLeft) : left); // whole pages; the last day takes the rest
   let from = 0; while (before.includes(from)) from++;
   return { day, goal, from, to: Math.min(Q.pages.length - 1, from + goal - 1), done: kh.pages.length >= Q.pages.length };
 };
