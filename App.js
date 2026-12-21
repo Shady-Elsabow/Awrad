@@ -18,6 +18,7 @@ import { ALL, indexOf, buildSteps, toTracks, hasSurah, startPlaylist, downloadAl
 import { loadSettings, saveSettings } from './settings';
 import { refreshWidget } from './widget';
 import * as MASR from './masr';
+import * as Network from 'expo-network';
 
 const ar = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const F = 'AmiriQuran_400Regular';
@@ -592,6 +593,12 @@ function App() {
       .catch((e) => { console.warn(e); ok = true; alert('توقف التحميل، تأكد من الاتصال بالإنترنت ثم اضغط «كمّل»'); })
       .finally(() => { running.current = null; setQueue((q) => (ok ? q.filter((x) => x !== f) : [...q])); }); // paused: already out of the queue
   }, [queue]);
+  const wifi = Network.useNetworkState().type === Network.NetworkStateType.WIFI, auto = useRef(false);
+  useEffect(() => { // the whole mushaf downloads by itself on Wi-Fi, and an automatic download stops off it
+    if (!loaded) return;
+    if (!wifi) { if (auto.current) fcancel.current = true; return; }
+    if (fdl == null && mdl == null && !(cfg.ed === 'masr' ? cfg.masr2 : cfg.mushafOffline)) (cfg.ed === 'masr' ? getMasr : downloadMushaf)(true);
+  }, [loaded, wifi, cfg.ed]);
   if (!loaded) return null;
   const go = safe((p) => { setModal(null); page.current = p - 1; visit(p - 1); list.current.scrollToIndex({ index: p - 1, animated: false }); });
   // Tapping an ayah selects it. It never starts audio: while the reciter is reading it moves him to that ayah,
@@ -654,16 +661,16 @@ function App() {
     setShot(null);
   });
   const shotScale = Math.max(1, 1080 / (width * PixelRatio.get()));
-  const downloadMushaf = async () => {
-    fcancel.current = false; setFdl(0);
+  const downloadMushaf = async (quiet) => {
+    fcancel.current = false; auto.current = quiet === true; setFdl(0);
     try { if (await downloadAllFonts(setFdl, () => fcancel.current)) update({ mushafOffline: true }); }
-    catch { alert('فشل التحميل، تأكد من الاتصال بالإنترنت'); }
+    catch { auto.current || alert('فشل التحميل، تأكد من الاتصال بالإنترنت'); }
     setFdl(null);
   };
-  const getMasr = async () => {
-    fcancel.current = false; setMdl(0);
+  const getMasr = async (quiet) => {
+    fcancel.current = false; auto.current = quiet === true; setMdl(0);
     try { if (await MASR.downloadMasr(setMdl, () => fcancel.current)) update({ masr2: true }); }
-    catch { alert('توقف تحميل صفحات مصحف مصر، تأكد من الاتصال بالإنترنت'); }
+    catch { auto.current || alert('توقف تحميل صفحات مصحف مصر، تأكد من الاتصال بالإنترنت'); }
     setMdl(null);
   };
   const marks = cfg.marks || [], marked = marks.some((m) => pageOf(m.k) === pg); // bookmarks: [{ k: ayah, t: 'read' | 'hifz' | 'note', note, d: time }], newest first
@@ -1031,7 +1038,7 @@ const makeStyles = (C) => StyleSheet.create({
   more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: C.barA, borderRadius: 20, padding: 4 },
   aerr: { position: 'absolute', left: 60, right: 8, top: -44, minHeight: 38, flexDirection: 'row-reverse', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, borderWidth: 1, borderColor: C.red, backgroundColor: C.redSoft }, // "audio failed" note above the audio bar
   hp: { position: 'absolute', left: 8, top: -32, width: 44, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bar, borderTopLeftRadius: 12, borderTopRightRadius: 12 }, // tab sticking up from the bar
-  rc: { flexDirection: 'row-reverse', alignItems: 'center', width: 90, paddingRight: 8 }, // reciter name, bottom-right corner: opens the picker
+  rc: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'flex-end', width: 90, paddingRight: 8 }, // reciter name, bottom-right corner: opens the picker
   pbtn: { paddingHorizontal: 9, paddingVertical: 5, marginTop: 0 },
   rcTxt: { color: C.on, fontSize: 13, textAlign: 'right', flexShrink: 1 },
   find: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 4, backgroundColor: C.bg, borderBottomWidth: 1, borderColor: C.line }, // the ayah search: drops from the top bar, over the page
