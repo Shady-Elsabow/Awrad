@@ -192,13 +192,16 @@ function FlowText({ lines, cur, onAyah, onShare }) {
 
 // المداومة: local date key, d days ago
 const dayKey = (d = 0) => { const t = new Date(Date.now() - d * 864e5); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
-// Khatma plan: finish the mushaf in kh.days days from kh.start; kh.pages = pages marked «تم» since then. The daily goal is
-// what was left this morning over the days left (rounded down, the rest on the last day), so a missed day spreads over the days after it.
+// Khatma plan: finish the mushaf in kh.days days from kh.start; kh.pages = pages marked «تم» since then. The ward is made of
+// whole quarters of a hizb (pages past 240 days): 30 days is a juz a day. What is left is shared over the days left
+// (a missed day spreads over the days after it); the last day takes the rest.
 const khPlan = (kh, todayPages) => {
   const before = kh.pages.filter((p) => !todayPages.includes(p)), day = Math.round((new Date(dayKey()) - new Date(kh.start)) / 864e5) + 1;
-  const left = Q.pages.length - before.length, daysLeft = kh.days - day + 1, rest = Q.pages.length % kh.days, goal = Math.max(1, daysLeft > 1 ? Math.floor((left - rest) / daysLeft) : left); // whole pages; the last day takes the rest
-  let from = 0; while (before.includes(from)) from++;
-  return { day, goal, from, to: Math.min(Q.pages.length - 1, from + goal - 1), done: kh.pages.length >= Q.pages.length };
+  const U = kh.days > Q.qs.length ? START : Q.qs, N = Q.pages.length, end = (u) => (u < U.length ? pageOf(U[u] - 1) : N - 1); // unit u: its first ayah U[u], its last page
+  let u = 0; while (u < U.length && Array.from({ length: end(u + 1) - pageOf(U[u]) + 1 }, (_, i) => pageOf(U[u]) + i).every((p) => before.includes(p))) u++;
+  const left = U.length - u, daysLeft = kh.days - day + 1, k = Math.min(left, daysLeft > 1 ? Math.max(1, Math.ceil((left - U.length % kh.days) / daysLeft)) : left);
+  const from = u < U.length ? pageOf(U[u]) : N - 1, to = end(u + k), juz = U === Q.qs && u % 8 === 0 && k === 8 ? u / 8 + 1 : 0;
+  return { day, from, to, k: U[u], juz, goal: Math.max(1, to - from + 1 - before.filter((p) => p >= from && p <= to).length), done: u >= U.length };
 };
 const DAYS = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
 // Last 7 days: percent of the daily page goal that was read (distinct pages opened that day).
@@ -477,7 +480,9 @@ function App() {
   useEffect(() => { visit(page.current); }, []);
   const kp = cfg.kh && khPlan(cfg.kh, cfg.read?.[dayKey()] || []);
   useEffect(() => { if (kp && kp.goal !== cfg.goal) update({ goal: kp.goal }); }, [kp?.goal]); // the khatma sets the daily goal
-  const khWard = () => Alert.alert('ورد اليوم', kp.done ? 'تمت الختمة، تقبّل الله منك' : `من صفحة ${ar(kp.from + 1)} إلى صفحة ${ar(kp.to + 1)}`, [{ text: 'إغلاق' }, ...(kp.done ? [] : [{ text: 'اذهب', onPress: () => go(kp.from + 1) }])]);
+  const wardTxt = () => (kp.done ? 'تمت الختمة، تقبّل الله منك' : `${kp.juz ? `الجزء ${juzName(kp.juz)}` : `من ${Q.surahs[ALL[kp.k].s - 1][0]} آية ${ar(ALL[kp.k].a)}`}\nمن صفحة ${ar(kp.from + 1)} إلى صفحة ${ar(kp.to + 1)}`);
+  const goWard = () => { update({ last: kp.k }); go(kp.from + 1); };
+  const khWard = () => Alert.alert('ورد اليوم', wardTxt(), [{ text: 'إغلاق' }, ...(kp.done ? [] : [{ text: 'اذهب', onPress: goWard }])]);
   // Reminders: rebuilt on every app open, on coming back to the app (it may have waited in the background since another
   // day) and when pages are marked «تم»; once today's goal is reached, today's remaining reminders are dropped.
   // The reminder day runs 04:00 → 04:00 (reminders.js), so before 04:00 the pages marked yesterday count too.
@@ -939,9 +944,10 @@ function App() {
             <Num label="أختم المصحف في (أيام)" v={khDays} min={1} max={604} set={setKhDays} />
             <Btn t="ابدأ الختمة" on={() => update({ kh: { days: khDays, start: dayKey(), pages: [] } })} />
           </> : <>
-            <Text style={[st.rowTxt, { textAlign: 'right' }]}>{kp.done ? 'تمت الختمة، تقبّل الله منك' : `اليوم ${ar(Math.min(kp.day, cfg.kh.days))} من ${ar(cfg.kh.days)} - قرأت ${ar(cfg.kh.pages.length)} من ${ar(Q.pages.length)} صفحة`}</Text>
-            {!kp.done && <Text style={[st.rowTxt, { textAlign: 'right' }]}>ورد اليوم: من صفحة {ar(kp.from + 1)} إلى صفحة {ar(kp.to + 1)}</Text>}
-            {!kp.done && <Btn t="اذهب لورد اليوم" on={() => go(kp.from + 1)} />}
+            <Text style={[st.rowTxt, { textAlign: 'right' }]}>خطتك: ختمة في {ar(cfg.kh.days)} يوم{kp.done ? '' : ` (اليوم ${ar(Math.min(kp.day, cfg.kh.days))})`}</Text>
+            {!kp.done && <Num label="تعديل المدة (أيام)" v={cfg.kh.days} min={1} max={604} set={(v) => update({ kh: { ...cfg.kh, days: v } })} />}
+            <Text style={[st.rowTxt, { textAlign: 'right', marginTop: 6 }]}>{kp.done ? '' : 'ورد اليوم: '}{wardTxt()}</Text>
+            {!kp.done && <Btn t="اذهب لورد اليوم" on={goWard} />}
             <Btn t={kp.done ? 'ختمة جديدة' : 'إلغاء الختمة'} on={() => update({ kh: null })} style={st.btn2} />
             <Text style={st.findRef}>اضغط مطوّلًا على العداد أعلى الصفحة لترى ورد اليوم.</Text>
           </>}
