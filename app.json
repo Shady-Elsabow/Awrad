@@ -97,8 +97,7 @@
         }
       ],
       "expo-sharing",
-      "@react-native-community/datetimepicker",
-      "./plugins/light-theme"
+      "@react-native-community/datetimepicker"
     ]
   }
 }
