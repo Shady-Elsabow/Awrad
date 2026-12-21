@@ -74,7 +74,7 @@ const PageHead = ({ n }) => {
   const t = (x) => <Text allowFontScaling={false} style={{ fontFamily: F, fontSize: H * 0.31, lineHeight: H * 0.51, color: C.title, textAlign: 'center', transform: [{ translateY: -H * 0.09 }] }}>{x}</Text>; // Amiri sits low in its line
   return (
     <ImageBackground source={C === THEMES.dark ? HEAD.dark : HEAD.light} resizeMode="stretch" imageStyle={{ width: '100%' }} onLayout={(e) => setW(e.nativeEvent.layout.width)}
-      style={{ alignSelf: 'center', width: '96%', height: H || 1, marginBottom: H * 0.75 }}>{/* no padding here: Android sizes the picture to the padded width */}
+      style={{ alignSelf: 'center', width: '96%', height: H || 1, marginBottom: H * 0.44 }}>{/* no padding here: Android sizes the picture to the padded width */}
       {w > 0 && <View style={{ flex: 1, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: H * 1.1 }}>
         <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: H * 0.25 }}>
           {t(`الجزء ${juzName(a.juz)}`)}
