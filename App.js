@@ -332,6 +332,8 @@ function Ring({ p, size = 34, w = 3, color, children }) {
 
 const Card = ({ t, right, children }) => <View style={st.card}><View style={st.field}><Text style={st.cardT}>{t}</Text>{right}</View>{children}</View>; // a settings group
 const Btn = ({ t, on, style, sel, one }) => <Pressable onPress={safe(on)} style={[st.btn, style, sel === false && st.btn2]}><Text style={[st.btnTxt, one && { fontSize: 14 }]} {...(one && { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 })}>{t}</Text></Pressable>; // sel: an option of a toggle, chosen (dark) or not; one: kept on one line (shrinks to fit)
+const NAMES = { menu: 'الفهرس', search: 'البحث', share: 'مشاركة', counter: 'تم', mark: 'علامة', 'menu-book': 'التفسير', settings: 'الإعدادات' }; // shown under the top-bar icons
+const Lbl = ({ t, children }) => <View style={{ alignItems: 'center' }}>{children}<Text style={st.lbl} maxFontSizeMultiplier={1}>{t}</Text></View>; // a player button with its name under it
 const Ico = ({ n, on, style, size = 24, r }) => <Pressable ref={r} onPress={safe(on)} style={[st.btn, style]}><MaterialIcons name={n} size={size} color={C.on} /></Pressable>;
 function Num({ label, v, set, max = 999, min = 1, step = 1, fmt }) { // fmt: shows fmt(v) instead of an input, and the arrows wrap around
   const [typed, setTyped] = useState(null); // the text while it is being typed: only a number in range is taken, the rest waits
@@ -451,9 +453,9 @@ function App() {
   const timed = tracks.current[0]?.t1 != null;
   const pos = timed ? seg : status.currentIndex; // index of the step being read in tracks.current
   const cur = status.trackCount ? tracks.current[pos]?.k : null;
-  const barH = useRef(new Animated.Value(cfg.audio ? 60 : 0)).current;
+  const barH = useRef(new Animated.Value(cfg.audio ? 74 : 0)).current;
   useEffect(() => { if (vert && listH) list.current?.scrollToIndex({ index: page.current, animated: false }); }, [listH]); // vertical pages: a bar opening or closing changes every page's offset
-  useEffect(() => { Animated.timing(barH, { toValue: cfg.audio ? 60 : 0, duration: 300, useNativeDriver: false }).start(); }, [cfg.audio]);
+  useEffect(() => { Animated.timing(barH, { toValue: cfg.audio ? 74 : 0, duration: 300, useNativeDriver: false }).start(); }, [cfg.audio]);
   const update = (c) => setCfg((o) => { const n = { ...o, ...c }; saveSettings(n); return n; });
   // المداومة: opening the mushaf counts the day in the streak; every page opened counts toward the daily goal.
   // المداومة: opening the mushaf counts the day in the streak; a page counts toward the daily goal only when the
@@ -710,10 +712,11 @@ function App() {
           [['counter', onDone], ['mark', () => setMarkAt(cfg.last != null && pageOf(cfg.last) === pg ? cfg.last : START[pg])], ['menu-book', () => setModal('tafsir')], ['settings', () => setModal('settings')]]].map((g, gi) => (
           <View key={gi} style={{ flexDirection: 'row-reverse' }}>
             {g.map(([id, on]) => (
-              <Pressable key={id} ref={spot(id)} onPress={safe(on)} onLongPress={id === 'counter' && kp ? khWard : undefined} hitSlop={4} style={{ padding: 8 * k }}>
+              <Pressable key={id} ref={spot(id)} onPress={safe(on)} onLongPress={id === 'counter' && kp ? khWard : undefined} hitSlop={4} style={{ paddingHorizontal: 7 * k, paddingVertical: 4, alignItems: 'center' }}>
                 {id === 'mark' ? <MaterialIcons name={marked ? 'bookmark' : 'bookmark-border'} size={24} color={marked ? C.red : C.accent} />
                   : <MaterialIcons name={id === 'counter' ? (readToday ? 'check-circle' : 'task-alt') : id} size={24} color={C.accent} />}
                 {id === 'counter' && <View style={st.badge}><Text style={st.badgeTxt} maxFontSizeMultiplier={1}>{ar((cfg.read?.[dayKey()] || []).length)}</Text></View>}
+                <Text style={[st.lbl, { color: C.accent }]} maxFontSizeMultiplier={1}>{NAMES[id]}</Text>
               </Pressable>))}
           </View>))}
       </View>
@@ -747,19 +750,19 @@ function App() {
           onShare={(k) => setShare({ from: k, to: k })} />} />
       </View>
       <Animated.View style={{ height: barH }}>{/* the bar sinks when audio is off; the headphones tab stays */}
-        <View style={{ flex: 1, overflow: 'hidden' }}><View style={[st.player, { height: 60 }]}>
+        <View style={{ flex: 1, overflow: 'hidden' }}><View style={[st.player, { height: 74 }]}>
         <Pressable ref={spot('reciter')} style={[st.rc, { width: 90 * k }]} onPress={() => { setRq(''); setModal('reciter'); }}>
           <Text style={st.rcTxt} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{reciterOf(cfg.reciter).short}</Text><MaterialIcons name="arrow-drop-up" size={20} color={C.on} />
         </Pressable>
         <View style={{ flex: 1, flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 * k }}><>
-          <Ico n="skip-next" size={20 * k} style={pb} on={() => skip(-1)} />
-          {wait === 1 ? <Pressable ref={spot('play')} style={[st.btn, pb]} onPress={onPlay}><ActivityIndicator size="small" color={C.on} /></Pressable>
-            : <Ico r={spot('play')} n={status.playing ? "pause" : "play-arrow"} size={20 * k} style={pb} on={onPlay} />}
-          <Ico n="skip-previous" size={20 * k} style={pb} on={() => skip(1)} />
-          <Ico r={spot('repeat')} n="repeat" size={20 * k} style={pb} on={() => setModal("repeat")} />
-          <Pressable ref={spot('speed')} style={[st.btn, pb, st.speed, { minWidth: 40 * k }]} onPress={safe(() => setRate(SPEEDS[(SPEEDS.indexOf(cfg.rate) + 1) % SPEEDS.length]))}>
+          <Lbl t="السابقة"><Ico n="skip-next" size={20 * k} style={pb} on={() => skip(-1)} /></Lbl>
+          <Lbl t={status.playing ? 'إيقاف' : 'تشغيل'}>{wait === 1 ? <Pressable ref={spot('play')} style={[st.btn, pb]} onPress={onPlay}><ActivityIndicator size="small" color={C.on} /></Pressable>
+            : <Ico r={spot('play')} n={status.playing ? "pause" : "play-arrow"} size={20 * k} style={pb} on={onPlay} />}</Lbl>
+          <Lbl t="التالية"><Ico n="skip-previous" size={20 * k} style={pb} on={() => skip(1)} /></Lbl>
+          <Lbl t="تكرار"><Ico r={spot('repeat')} n="repeat" size={20 * k} style={pb} on={() => setModal("repeat")} /></Lbl>
+          <Lbl t="السرعة"><Pressable ref={spot('speed')} style={[st.btn, pb, st.speed, { minWidth: 40 * k }]} onPress={safe(() => setRate(SPEEDS[(SPEEDS.indexOf(cfg.rate) + 1) % SPEEDS.length]))}>
             <Text style={[st.btnTxt, { fontSize: 14 }]}>{ar(cfg.rate).replace('.', '٫')}×</Text>
-          </Pressable>
+          </Pressable></Lbl>
         </></View>
         </View></View>
         <Pressable ref={spot('hp')} style={st.hp} onPress={toggleAudio}><MaterialIcons name="headset" size={22} color={C.on} /></Pressable>
@@ -1036,6 +1039,7 @@ const makeStyles = (C) => StyleSheet.create({
   hizbTxt: { fontSize: 16, color: C.accent },
   hizbLine: { flex: 1, height: 2, backgroundColor: C.line },
   qCard: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, backgroundColor: C.soft, borderRadius: 10, padding: 12, marginBottom: 10 },
+  lbl: { fontSize: 10, color: C.on, marginTop: 1 },
   top: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 2, borderBottomWidth: 1, borderColor: C.line, backgroundColor: C.bg },
   badge: { position: 'absolute', top: 0, left: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 3, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }, // pages read today
   badgeTxt: { color: C.onAccent, fontSize: 11, fontWeight: 'bold', lineHeight: 16 },
