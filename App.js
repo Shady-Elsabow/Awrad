@@ -749,10 +749,10 @@ function App() {
       </View>
       <Animated.View style={{ height: barH }}>{/* the bar sinks when audio is off; the headphones tab stays */}
         <View style={{ flex: 1, overflow: 'hidden' }}><View ref={spot('player')} collapsable={false} style={[st.player, { height: 74 }]}>
-        <Lbl t=" "><Pressable ref={spot('reciter')} style={[st.rc, { width: 90 * k }]} onPress={() => { setRq(''); setModal('reciter'); }}>
+        <View style={{ flex: 1, flexDirection: 'row-reverse', justifyContent: 'center', alignItems: 'center', gap: 6 * k }}><>
+        <Lbl t=" "><Pressable ref={spot('reciter')} style={[st.rc, { maxWidth: 90 * k }]} onPress={() => { setRq(''); setModal('reciter'); }}>
           <Text style={st.rcTxt} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{reciterOf(cfg.reciter).short}</Text><MaterialIcons name="arrow-drop-up" size={20} color={C.on} />
         </Pressable></Lbl>{/* an empty name line: level with the buttons beside it */}
-        <View style={{ flex: 1, flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 * k }}><>
           <Lbl t="السابقة"><Ico n="skip-next" size={20 * k} style={pb} on={() => skip(-1)} /></Lbl>
           <Lbl t={status.playing ? 'إيقاف' : 'تشغيل'}>{wait === 1 ? <Pressable ref={spot('play')} style={[st.btn, pb]} onPress={onPlay}><ActivityIndicator size="small" color={C.on} /></Pressable>
             : <Ico r={spot('play')} n={status.playing ? "pause" : "play-arrow"} size={20 * k} style={pb} on={onPlay} />}</Lbl>
@@ -1038,7 +1038,7 @@ const makeStyles = (C) => StyleSheet.create({
   more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: C.barA, borderRadius: 20, padding: 4 },
   aerr: { position: 'absolute', left: 60, right: 8, top: -44, minHeight: 38, flexDirection: 'row-reverse', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, borderWidth: 1, borderColor: C.red, backgroundColor: C.redSoft }, // "audio failed" note above the audio bar
   hp: { position: 'absolute', left: 8, top: -32, width: 44, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bar, borderTopLeftRadius: 12, borderTopRightRadius: 12 }, // tab sticking up from the bar
-  rc: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'flex-end', width: 90, paddingRight: 8 }, // reciter name, bottom-right corner: opens the picker
+  rc: { flexDirection: 'row-reverse', alignItems: 'center' }, // reciter name, right beside the player buttons: opens the picker
   pbtn: { paddingHorizontal: 9, paddingVertical: 5, marginTop: 0 },
   rcTxt: { color: C.on, fontSize: 13, textAlign: 'right', flexShrink: 1 },
   find: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 4, backgroundColor: C.bg, borderBottomWidth: 1, borderColor: C.line }, // the ayah search: drops from the top bar, over the page
