@@ -100,7 +100,7 @@ const SurahName = ({ s, h }) => { // h: the height of the line it takes in the p
   const fs = w && Math.min(H * 0.72, (w * 0.4 * 1024) / (adv + 1209 * k - lsb - 8)); // the name's ink: at most 40% of the frame's width
   return (
     <ImageBackground source={C === THEMES.dark ? FRAME.dark : FRAME.light} resizeMode="stretch" imageStyle={{ width: '100%' }} style={[st.sFrame, { height: H || 1 }]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-      {fs > 0 && <View style={{ transform: [{ translateX: (-(lsb - 8) / 2048) * fs }] }}>{/* two words side by side, not one string: the order and the centre then do not depend on how the phone lays out the text; the name glyph's blank left side is taken out of the centring */}
+      {fs > 0 && <View style={{ transform: [{ translateX: (-(lsb - 8) / 2048) * fs }, { translateY: (SN[s - 1][3] * fs) / 1024 }] }}>{/* two words side by side, not one string: the order and the centre then do not depend on how the phone lays out the text; the name glyph's blank left side is taken out of the centring; translateY: its ink in the middle (sura-names.py) */}
         <SuraTitle s={s} fs={fs} H={H} />
       </View>}
     </ImageBackground>
@@ -751,17 +751,18 @@ function App() {
       </View>
       <Animated.View style={{ height: barH }}>{/* the bar sinks when audio is off; the headphones tab stays */}
         <View style={{ flex: 1, overflow: 'hidden' }}><View style={[st.player, { height: 74 }]}>
-        <Pressable ref={spot('reciter')} style={[st.rc, { width: 90 * k }]} onPress={() => { setRq(''); setModal('reciter'); }}>
+        <Lbl t=" "><Pressable ref={spot('reciter')} style={[st.rc, { width: 90 * k }]} onPress={() => { setRq(''); setModal('reciter'); }}>
           <Text style={st.rcTxt} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{reciterOf(cfg.reciter).short}</Text><MaterialIcons name="arrow-drop-up" size={20} color={C.on} />
-        </Pressable>
+        </Pressable></Lbl>{/* an empty name line: level with the buttons beside it */}
         <View style={{ flex: 1, flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 * k }}><>
           <Lbl t="السابقة"><Ico n="skip-next" size={20 * k} style={pb} on={() => skip(-1)} /></Lbl>
           <Lbl t={status.playing ? 'إيقاف' : 'تشغيل'}>{wait === 1 ? <Pressable ref={spot('play')} style={[st.btn, pb]} onPress={onPlay}><ActivityIndicator size="small" color={C.on} /></Pressable>
             : <Ico r={spot('play')} n={status.playing ? "pause" : "play-arrow"} size={20 * k} style={pb} on={onPlay} />}</Lbl>
           <Lbl t="التالية"><Ico n="skip-previous" size={20 * k} style={pb} on={() => skip(1)} /></Lbl>
           <Lbl t="تكرار"><Ico r={spot('repeat')} n="repeat" size={20 * k} style={pb} on={() => setModal("repeat")} /></Lbl>
-          <Lbl t="السرعة"><Pressable ref={spot('speed')} style={[st.btn, pb, st.speed, { minWidth: 40 * k }]} onPress={safe(() => setRate(SPEEDS[(SPEEDS.indexOf(cfg.rate) + 1) % SPEEDS.length]))}>
-            <Text style={[st.btnTxt, { fontSize: 14 }]}>{ar(cfg.rate).replace('.', '٫')}×</Text>
+          <Lbl t="السرعة"><Pressable ref={spot('speed')} style={[st.btn, pb]} onPress={safe(() => setRate(SPEEDS[(SPEEDS.indexOf(cfg.rate) + 1) % SPEEDS.length]))}>
+            <View style={{ width: 20 * k, height: Math.round(20 * k), alignItems: 'center', justifyContent: 'center' }}>{/* the size of the icons beside it */}
+              <Text style={[st.btnTxt, { fontSize: 15, lineHeight: 20 * k, width: 44 * k, textAlign: 'center' }]} maxFontSizeMultiplier={1}>{ar(cfg.rate).replace('.', '٫')}×</Text></View>
           </Pressable></Lbl>
         </></View>
         </View></View>
@@ -1025,7 +1026,6 @@ const makeStyles = (C) => StyleSheet.create({
   hp: { position: 'absolute', left: 8, top: -32, width: 44, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bar, borderTopLeftRadius: 12, borderTopRightRadius: 12 }, // tab sticking up from the bar
   rc: { flexDirection: 'row-reverse', alignItems: 'center', width: 90 }, // reciter name, bottom-right corner: opens the picker
   pbtn: { paddingHorizontal: 9, paddingVertical: 5, marginTop: 0 },
-  speed: { minWidth: 40, paddingVertical: 6 },
   rcTxt: { color: C.on, fontSize: 13, textAlign: 'right', flexShrink: 1 },
   find: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 4, backgroundColor: C.bg, borderBottomWidth: 1, borderColor: C.line }, // the ayah search: drops from the top bar, over the page
   findRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: C.bar },
