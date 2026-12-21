@@ -1,5 +1,5 @@
 import { Component, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Image, Platform, ImageBackground, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Switch, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Image, Platform, ImageBackground, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Switch, Linking, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
@@ -875,6 +875,22 @@ function App() {
         </Pressable>
       </Modal>
 
+      <Modal visible={modal === 'about'} onRequestClose={() => setModal('settings')}>
+        <SafeAreaProvider><SafeAreaView style={st.modal}>
+          <View style={st.head}><Text style={[st.title, { marginTop: 0 }]}>عن التطبيق</Text>
+            <Pressable hitSlop={10} onPress={() => setModal('settings')}><MaterialIcons name="close" size={28} color={C.accent} /></Pressable></View>
+          <ScrollView contentContainerStyle={[st.sheet, { paddingTop: 0 }]}>
+            <Card t="القرآن الكريم يوميًا"><Text style={[st.rowTxt, { textAlign: 'right' }]}>مصحف للقراءة اليومية، مع التفسير والتلاوة وخطة الختمة.</Text></Card>
+            <Card t="المصادر">
+              {[['نص المصحف وخطوطه والتفسير الميسر', 'مجمع الملك فهد لطباعة المصحف الشريف (عبر quran.com)'], ['صفحات مصحف مصر', 'تطبيق «مصحف مصر» من وزارة الأوقاف المصرية'],
+                ['التلاوات', 'everyayah.com و mp3quran.net'], ['نص البحث في الآيات', 'مشروع Tanzil Project\nالرخصة: Creative Commons Attribution 3.0']].map(([a, b]) => (
+                <View key={a} style={{ marginTop: 10 }}><Text style={st.sub}>{a}</Text><Text style={[st.rowTxt, { textAlign: 'right' }]}>{b}</Text></View>))}
+              <Pressable onPress={() => Linking.openURL('https://tanzil.net')}><Text style={[st.rowTxt, { textAlign: 'right', color: C.accent, textDecorationLine: 'underline' }]}>tanzil.net</Text></Pressable>
+            </Card>
+          </ScrollView>
+        </SafeAreaView></SafeAreaProvider>
+      </Modal>
+
       <Modal visible={modal === 'settings'} onRequestClose={() => setModal(null)}>
         <SafeAreaProvider><SafeAreaView style={st.modal}>
           <View style={st.head}><Text style={[st.title, { marginTop: 0 }]}>الإعدادات</Text>
@@ -955,6 +971,7 @@ function App() {
             <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>الميسر يعمل بدون إنترنت. باقي التفاسير تُحمَّل من الإنترنت، وكل صفحة تفسير تفتحها تبقى محفوظة على جهازك.</Text>
           </Card>
           <Btn t="شرح التطبيق" on={() => { setModal(null); setTut(0); }} style={[st.btn2, { marginTop: 16 }]} />
+          <Btn t="عن التطبيق" on={() => setModal('about')} style={st.btn2} />
         </ScrollView></SafeAreaView></SafeAreaProvider>
       </Modal>
 
