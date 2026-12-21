@@ -1,5 +1,5 @@
 import { Component, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Image, Platform, ImageBackground, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Image, Platform, ImageBackground, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Switch, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
@@ -330,7 +330,8 @@ function Ring({ p, size = 34, w = 3, color, children }) {
     </View>);
 }
 
-const Btn = ({ t, on, style, sel, one }) => <Pressable onPress={safe(on)} style={[st.btn, style, sel === false && st.btn2]}><Text style={[st.btnTxt, one && { fontSize: 14 }]} {...(one && { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 })}>{sel && !one ? '✓ ' : ''}{t}</Text></Pressable>; // sel: an option of a toggle, chosen or not; one: kept on one line (shrinks to fit)
+const Card = ({ t, right, children }) => <View style={st.card}><View style={st.field}><Text style={st.cardT}>{t}</Text>{right}</View>{children}</View>; // a settings group
+const Btn = ({ t, on, style, sel, one }) => <Pressable onPress={safe(on)} style={[st.btn, style, sel === false && st.btn2]}><Text style={[st.btnTxt, one && { fontSize: 14 }]} {...(one && { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 })}>{t}</Text></Pressable>; // sel: an option of a toggle, chosen (dark) or not; one: kept on one line (shrinks to fit)
 const Ico = ({ n, on, style, size = 24, r }) => <Pressable ref={r} onPress={safe(on)} style={[st.btn, style]}><MaterialIcons name={n} size={size} color={C.on} /></Pressable>;
 function Num({ label, v, set, max = 999, min = 1, step = 1, fmt }) { // fmt: shows fmt(v) instead of an input, and the arrows wrap around
   const [typed, setTyped] = useState(null); // the text while it is being typed: only a number in range is taken, the rest waits
@@ -418,7 +419,7 @@ function App() {
   const [rq, setRq] = useState(''); // reciter search text
   const [sq, setSq] = useState(null); // ayah search text; null: the search bar is closed
   const [found, setFound] = useState(null); // ayah search results (ayah indexes)
-  const [khDays, setKhDays] = useState(30);
+  const [khDays, setKhDays] = useState(30), [tfOpen, setTfOpen] = useState(false);
   const [itab, setItab] = useState('s'); // index tab: 's' surah by name | 'p' page by number | 'm' bookmarks
   const [markAt, setMarkAt] = useState(null); // ayah being bookmarked (the bookmark sheet is open)
   const [note, setNote] = useState(null); // note text while «ملاحظة» is being written
@@ -875,84 +876,85 @@ function App() {
       </Modal>
 
       <Modal visible={modal === 'settings'} onRequestClose={() => setModal(null)}>
-        <SafeAreaProvider><SafeAreaView style={st.modal}><ScrollView contentContainerStyle={st.sheet}>
-          <Text style={st.title}>الإعدادات</Text>
-          <Btn t="شرح التطبيق" on={() => { setModal(null); setTut(0); }} style={st.btn2} />
-          <Text style={st.sub}>المظهر</Text>
-          <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
-            <Btn t="فاتح" on={() => update({ theme: 'light' })} style={{ flex: 1 }} sel={cfg.theme !== 'dark'} />
-            <Btn t="داكن" on={() => update({ theme: 'dark' })} style={{ flex: 1 }} sel={cfg.theme === 'dark'} />
-          </View>
-          <Text style={st.sub}>طريقة العرض</Text>
-          <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
-            <Btn t="الصفحة كاملة" on={() => update({ mode: 'normal' })} style={{ flex: 1 }} sel={cfg.mode === 'normal'} />
-            <Btn t="خط كبير" on={() => update({ mode: 'comfort' })} style={{ flex: 1 }} sel={cfg.mode === 'comfort'} />
-          </View>
-          <Text style={st.sub}>اتجاه تقليب الصفحات</Text>
-          <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
-            <Btn t="يمين ويسار" on={() => update({ turn: 'h' })} style={{ flex: 1 }} sel={!vert} />
-            <Btn t="أعلى وأسفل" on={() => update({ turn: 'v' })} style={{ flex: 1 }} sel={vert} />
-          </View>
-          <Text style={st.sub}>طبعة المصحف</Text>
-          <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
-            <Btn t="مصحف المدينة" on={() => setEdition('madina')} style={{ flex: 1 }} sel={!masr} />
-            <Btn t="مصحف مصر (الشمرلي)" on={() => setEdition('masr')} style={{ flex: 1 }} sel={masr} />
-          </View>
-          {masr && (cfg.masr2 ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ صفحات مصحف مصر محمّلة على جهازك</Text>
-            : mdl == null ? <Btn t="تحميل صفحات مصحف مصر" on={getMasr} />
-              : <Btn t={`جاري التحميل ${ar(Math.floor(mdl * 100))}٪ — إلغاء`} style={st.btn2} on={() => { fcancel.current = true; }} />)}
-          {masr && <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>مصحف مصر من وزارة الأوقاف المصرية بخط الشمرلي. صفحاته (نحو ٣٥ ميجابايت) تُحمَّل مرة واحدة وتبقى على جهازك.</Text>}
-          {!masr && <>
-          <Text style={st.sub}>المصحف بدون إنترنت</Text>
-          {cfg.mushafOffline ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ المصحف كاملًا محمّل على جهازك</Text>
-            : fdl == null ? <Btn t="تحميل المصحف كاملًا" on={downloadMushaf} />
-              : <Btn t={`جاري التحميل ${ar(Math.floor(fdl * 100))}٪ — إلغاء`} style={st.btn2} on={() => { fcancel.current = true; }} />}
-          <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>كل صفحة تفتحها تُحمَّل مرة واحدة وتبقى محفوظة على جهازك. هذا الزر يحمّل الصفحات كلها (نحو ٢١٠ ميجابايت) لتقرأ بدون إنترنت.</Text></>}
-          <Text style={st.sub}>التفسير</Text>
-          <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6 }}>
-            {TAFSIRS.map(([id, name]) => <Btn key={id} t={name} on={() => update({ tafsir: id })} style={{ marginTop: 0, paddingHorizontal: 10 }} sel={cfg.tafsir === id} />)}
-          </View>
-          <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>الميسر يعمل بدون إنترنت. باقي التفاسير تُحمَّل من الإنترنت، وكل صفحة تفسير تفتحها تبقى محفوظة على جهازك.</Text>
-          <Text style={st.sub}>تذكير القراءة</Text>
-          <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
-            <Btn t="مفعّل" on={() => update({ reminders: true })} style={{ flex: 1 }} sel={cfg.reminders} />
-            <Btn t="متوقف" on={() => update({ reminders: false })} style={{ flex: 1 }} sel={!cfg.reminders} />
-          </View>
-          <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>لو أكملت هدف اليوم (بزر «تم»)، باقي تنبيهات اليوم لا تُرسل</Text>
-          {cfg.reminders && <>
-            {cfg.times.map(([h, m], i) => ( // tap the time: the phone's clock picks a new one
-              <View key={i} style={[st.field, { marginTop: 8 }]}>
-                <Pressable onPress={() => pickTime([h, m], (t) => setTimes(cfg.times.map((x, j) => (j === i ? t : x))))} style={{ flex: 1 }}>
-                  <Text style={[st.pickTxt, { fontSize: 20, textAlign: 'right', paddingVertical: 8 }]}>{ar(h % 12 || 12)}:{ar(String(m).padStart(2, '0'))} {h < 12 ? 'ص' : 'م'}</Text>
-                </Pressable>
-                {cfg.times.length > 1 && <Pressable hitSlop={8} onPress={() => setTimes(cfg.times.filter((_, j) => j !== i))} style={{ padding: 8 }}><MaterialIcons name="delete-outline" size={26} color={C.red} /></Pressable>}
-              </View>
-            ))}
-            {cfg.times.length < 5 && <Btn t="+ إضافة تنبيه" on={() => pickTime([18, 0], (t) => setTimes([...cfg.times, t]))} style={st.btn2} />}
-          </>}
-          <Text style={st.sub}>المداومة</Text>
-          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6 }}>
-            <MaterialCommunityIcons name="palm-tree" size={28} color={C.accent} />
-            <Text style={st.rowTxt}>{ar(cfg.streak || 0)} يوم متواصل</Text>
-          </View>
-          {kp ? <Text style={[st.rowTxt, { textAlign: 'right', marginTop: 10 }]}>الهدف اليومي: {ar(cfg.goal)} صفحة (من خطة الختمة)</Text>
-            : <Num label="الهدف اليومي (صفحات)" v={cfg.goal} max={604} set={(v) => update({ goal: Math.max(1, v) })} />}
-          <Text style={[st.rowTxt, { textAlign: 'right', marginTop: 10 }]}>التزامك بالهدف آخر ٧ أيام</Text>
-          <WeekChart read={cfg.read || {}} goal={cfg.goal} />
-          <Text style={st.sub}>خطة الختمة</Text>
+        <SafeAreaProvider><SafeAreaView style={st.modal}>
+          <View style={st.head}><Text style={[st.title, { marginTop: 0 }]}>الإعدادات</Text>
+            <Pressable hitSlop={10} onPress={() => setModal(null)}><MaterialIcons name="close" size={28} color={C.accent} /></Pressable></View>
+          <ScrollView contentContainerStyle={[st.sheet, { paddingTop: 0 }]}>
+          <Card t="المصحف والعرض">
+            <Text style={st.sub}>المظهر</Text>
+            <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
+              <Btn t="فاتح" on={() => update({ theme: 'light' })} style={{ flex: 1 }} sel={cfg.theme !== 'dark'} />
+              <Btn t="داكن" on={() => update({ theme: 'dark' })} style={{ flex: 1 }} sel={cfg.theme === 'dark'} />
+            </View>
+            <Text style={st.sub}>طريقة العرض</Text>
+            <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
+              <Btn t="الصفحة كاملة" on={() => update({ mode: 'normal' })} style={{ flex: 1 }} sel={cfg.mode === 'normal'} />
+              <Btn t="خط كبير" on={() => update({ mode: 'comfort' })} style={{ flex: 1 }} sel={cfg.mode === 'comfort'} />
+            </View>
+            <Text style={st.sub}>اتجاه تقليب الصفحات</Text>
+            <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
+              <Btn t="يمين ويسار" on={() => update({ turn: 'h' })} style={{ flex: 1 }} sel={!vert} />
+              <Btn t="أعلى وأسفل" on={() => update({ turn: 'v' })} style={{ flex: 1 }} sel={vert} />
+            </View>
+            <Text style={st.sub}>طبعة المصحف</Text>
+            <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
+              <Btn t="مصحف المدينة" on={() => setEdition('madina')} style={{ flex: 1 }} sel={!masr} />
+              <Btn t="مصحف مصر (الشمرلي)" on={() => setEdition('masr')} style={{ flex: 1 }} sel={masr} />
+            </View>
+            {masr && (cfg.masr2 ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ صفحات مصحف مصر محمّلة على جهازك</Text>
+              : mdl == null ? <Btn t="تحميل صفحات مصحف مصر" on={getMasr} />
+                : <Btn t={`جاري التحميل ${ar(Math.floor(mdl * 100))}٪ — إلغاء`} style={st.btn2} on={() => { fcancel.current = true; }} />)}
+            {masr && <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>مصحف مصر من وزارة الأوقاف المصرية بخط الشمرلي. صفحاته (نحو ٣٥ ميجابايت) تُحمَّل مرة واحدة وتبقى على جهازك.</Text>}
+            {!masr && <>
+            <Text style={st.sub}>المصحف بدون إنترنت</Text>
+            {cfg.mushafOffline ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ المصحف كاملًا محمّل على جهازك</Text>
+              : fdl == null ? <Btn t="تحميل المصحف كاملًا" on={downloadMushaf} />
+                : <Btn t={`جاري التحميل ${ar(Math.floor(fdl * 100))}٪ — إلغاء`} style={st.btn2} on={() => { fcancel.current = true; }} />}
+            <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>كل صفحة تفتحها تُحمَّل مرة واحدة وتبقى محفوظة على جهازك. هذا الزر يحمّل الصفحات كلها (نحو ٢١٠ ميجابايت) لتقرأ بدون إنترنت.</Text></>}
+          </Card>
+          <Card t="وردي">
+            <Text style={st.sub}>خطة الختمة</Text>
           {!kp ? <>
-            <Num label="أختم المصحف في (أيام)" v={khDays} min={1} max={604} set={setKhDays} />
-            <Btn t="ابدأ الختمة" on={() => update({ kh: { days: khDays, start: dayKey(), pages: [] } })} />
-          </> : <>
-            <Text style={[st.rowTxt, { textAlign: 'right' }]}>خطتك: ختمة في {ar(cfg.kh.days)} يوم{kp.done ? '' : ` (اليوم ${ar(Math.min(kp.day, cfg.kh.days))})`}</Text>
-            {!kp.done && <Num label="تعديل المدة (أيام)" v={cfg.kh.days} min={1} max={604} set={(v) => update({ kh: { ...cfg.kh, days: v } })} />}
-            <Text style={[st.rowTxt, { textAlign: 'right', marginTop: 6 }]}>{kp.done ? '' : 'ورد اليوم: '}{wardTxt()}</Text>
-            {!kp.done && <Btn t="اذهب لورد اليوم" on={goWard} />}
-            <Btn t={kp.done ? 'ختمة جديدة' : 'إلغاء الختمة'} on={() => update({ kh: null })} style={st.btn2} />
-            <Text style={st.findRef}>اضغط مطوّلًا على العداد أعلى الصفحة لترى ورد اليوم.</Text>
-          </>}
-          <Btn t="إغلاق" on={() => setModal(null)} style={[st.btn2, { marginTop: 24 }]} />
-          <Text style={[st.findRef, { textAlign: 'center', marginTop: 16, lineHeight: 20 }]}>{'المصادر: نص المصحف وخطوطه والتفسير الميسر من مجمع الملك فهد لطباعة المصحف الشريف (عبر quran.com)\nصفحات مصحف مصر من تطبيق وزارة الأوقاف المصرية\nالتلاوات من everyayah.com و mp3quran.net\nنص البحث في الآيات من مشروع تنزيل tanzil.net'}</Text>
+              <Num label="أختم المصحف في (أيام)" v={khDays} min={1} max={604} set={setKhDays} />
+              <Btn t="ابدأ الختمة" on={() => update({ kh: { days: khDays, start: dayKey(), pages: [] } })} />
+            </> : <>
+              <Text style={[st.rowTxt, { textAlign: 'right' }]}>خطتك: ختمة في {ar(cfg.kh.days)} يوم{kp.done ? '' : ` (اليوم ${ar(Math.min(kp.day, cfg.kh.days))})`}</Text>
+              {!kp.done && <Num label="تعديل المدة (أيام)" v={cfg.kh.days} min={1} max={604} set={(v) => update({ kh: { ...cfg.kh, days: v } })} />}
+              <Text style={[st.rowTxt, { textAlign: 'right', marginTop: 6 }]}>{kp.done ? '' : 'ورد اليوم: '}{wardTxt()}</Text>
+              {!kp.done && <Btn t="اذهب لورد اليوم" on={goWard} />}
+              <Btn t={kp.done ? 'ختمة جديدة' : 'إلغاء الختمة'} on={() => update({ kh: null })} style={st.btn2} />
+              <Text style={st.findRef}>اضغط مطوّلًا على العداد أعلى الصفحة لترى ورد اليوم.</Text>
+            </>}
+          {kp ? <Text style={[st.rowTxt, { textAlign: 'right', marginTop: 10 }]}>الهدف اليومي: {ar(cfg.goal)} صفحة (من خطة الختمة)</Text>
+              : <Num label="الهدف اليومي (صفحات)" v={cfg.goal} max={604} set={(v) => update({ goal: Math.max(1, v) })} />}
+            <Text style={[st.rowTxt, { textAlign: 'right', marginTop: 10 }]}>التزامك بالهدف آخر ٧ أيام</Text>
+            <WeekChart read={cfg.read || {}} goal={cfg.goal} />
+            <Text style={st.sub}>المداومة</Text>
+            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6 }}>
+              <MaterialCommunityIcons name="palm-tree" size={28} color={C.accent} />
+              <Text style={st.rowTxt}>{ar(cfg.streak || 0)} يوم متواصل</Text>
+            </View>
+          </Card>
+          <Card t="تذكير القراءة" right={<Switch value={!!cfg.reminders} onValueChange={(v) => update({ reminders: v })} trackColor={{ true: C.accent, false: C.btn2 }} thumbColor={C.field} />}>
+            <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>لو أكملت هدف اليوم (بزر «تم»)، باقي تنبيهات اليوم لا تُرسل</Text>
+          {cfg.reminders && <>
+              {cfg.times.map(([h, m], i) => ( // tap the time: the phone's clock picks a new one
+                <View key={i} style={[st.field, { marginTop: 8 }]}>
+                  <Pressable onPress={() => pickTime([h, m], (t) => setTimes(cfg.times.map((x, j) => (j === i ? t : x))))} style={{ flex: 1 }}>
+                    <Text style={[st.pickTxt, { fontSize: 20, textAlign: 'right', paddingVertical: 8 }]}>{ar(h % 12 || 12)}:{ar(String(m).padStart(2, '0'))} {h < 12 ? 'ص' : 'م'}</Text>
+                  </Pressable>
+                  {cfg.times.length > 1 && <Pressable hitSlop={8} onPress={() => setTimes(cfg.times.filter((_, j) => j !== i))} style={{ padding: 8 }}><MaterialIcons name="delete-outline" size={26} color={C.red} /></Pressable>}
+                </View>
+              ))}
+              {cfg.times.length < 5 && <Btn t="+ إضافة تنبيه" on={() => pickTime([18, 0], (t) => setTimes([...cfg.times, t]))} style={st.btn2} />}
+            </>}
+          </Card>
+          <Card t="التفسير">
+            <Pressable style={st.drop} onPress={() => setTfOpen(!tfOpen)}><Text style={st.rowTxt}>{TAFSIRS.find((x) => x[0] === cfg.tafsir)?.[1]}</Text><MaterialIcons name={tfOpen ? 'arrow-drop-up' : 'arrow-drop-down'} size={26} color={C.accent} /></Pressable>
+            {tfOpen && TAFSIRS.map(([id, name]) => <Pressable key={id} onPress={() => { update({ tafsir: id }); setTfOpen(false); }} style={st.row}><Text style={[st.rowTxt, cfg.tafsir === id && { color: C.accent, fontWeight: 'bold' }]}>{name}</Text></Pressable>)}
+            <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>الميسر يعمل بدون إنترنت. باقي التفاسير تُحمَّل من الإنترنت، وكل صفحة تفسير تفتحها تبقى محفوظة على جهازك.</Text>
+          </Card>
+          <Btn t="شرح التطبيق" on={() => { setModal(null); setTut(0); }} style={[st.btn2, { marginTop: 16 }]} />
         </ScrollView></SafeAreaView></SafeAreaProvider>
       </Modal>
 
@@ -1032,6 +1034,10 @@ const makeStyles = (C) => StyleSheet.create({
   modal: { flex: 1, backgroundColor: C.bg },
   sheet: { padding: 16, paddingBottom: 40 }, // scrolling screens: room below the last button, clear of the phone's navigation bar
   title: { fontSize: 20, fontWeight: 'bold', color: C.title, marginTop: 12, textAlign: 'right' },
+  head: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10 },
+  drop: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, marginTop: 8, backgroundColor: C.bg },
+  card: { backgroundColor: C.field, borderWidth: 1, borderColor: C.sep, borderRadius: 14, padding: 14, marginTop: 14 },
+  cardT: { fontSize: 19, fontWeight: 'bold', color: C.title, textAlign: 'right' },
   sub: { fontSize: 16, color: C.accent, marginTop: 12, textAlign: 'right', fontWeight: 'bold' },
   field: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
   step: { marginTop: 0, paddingHorizontal: 6, paddingVertical: 4 },
