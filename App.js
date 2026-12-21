@@ -1031,7 +1031,7 @@ const makeStyles = (C) => StyleSheet.create({
   more: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: C.barA, borderRadius: 20, padding: 4 },
   aerr: { position: 'absolute', left: 60, right: 8, top: -44, minHeight: 38, flexDirection: 'row-reverse', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, borderWidth: 1, borderColor: C.red, backgroundColor: C.redSoft }, // "audio failed" note above the audio bar
   hp: { position: 'absolute', left: 8, top: -32, width: 44, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bar, borderTopLeftRadius: 12, borderTopRightRadius: 12 }, // tab sticking up from the bar
-  rc: { flexDirection: 'row-reverse', alignItems: 'center', width: 90 }, // reciter name, bottom-right corner: opens the picker
+  rc: { flexDirection: 'row-reverse', alignItems: 'center', width: 90, paddingRight: 8 }, // reciter name, bottom-right corner: opens the picker
   pbtn: { paddingHorizontal: 9, paddingVertical: 5, marginTop: 0 },
   rcTxt: { color: C.on, fontSize: 13, textAlign: 'right', flexShrink: 1 },
   find: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 4, backgroundColor: C.bg, borderBottomWidth: 1, borderColor: C.line }, // the ayah search: drops from the top bar, over the page
