@@ -4,10 +4,18 @@ import * as Font from 'expo-font';
 import { Platform } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 
-const url = (n) => `https://static.qurancdn.com/fonts/quran/hafs/v2/ttf/p${n}.ttf`;
-const dir = () => new Directory(Paths.document, 'qcf2');
+// «تلوين التجويد»: the same pages in the colored QCF V4 Tajweed fonts (documents/qcf4); at night their built-in night colors.
+let set = 'qcf2', dark = false; // qcf2 | qcf4
+export const setFontSet = (tajweed, night) => { set = tajweed ? 'qcf4' : 'qcf2'; dark = tajweed && night; };
+const url = (n) => (set === 'qcf4' ? `https://verses.quran.foundation/fonts/quran/hafs/v4/colrv1/ttf/p${n}.ttf` : `https://static.qurancdn.com/fonts/quran/hafs/v2/ttf/p${n}.ttf`);
+const dir = () => new Directory(Paths.document, set);
 const pending = {};
-export const fontName = (n) => 'qcf2p' + n;
+export const fontName = (n) => set + (dark ? 'd' : '') + 'p' + n;
+const night = (b) => { // the font's palette 0 (day colors) takes palette 1's (night colors): CPAL colorRecordIndices[0] = [1]
+  const v = new DataView(b.buffer, b.byteOffset);
+  for (let i = 0; i < v.getUint16(4); i++) if (v.getUint32(12 + 16 * i) === 0x4350414c) { const o = v.getUint32(20 + 16 * i); v.setUint16(o + 12, v.getUint16(o + 14)); }
+  return b;
+};
 export const fontReady = (n) => Font.isLoaded(fontName(n));
 
 async function fetchFont(n) { // returns the local file, downloading it first if needed (via a .part file, so a broken download is never used)
@@ -23,10 +31,13 @@ async function fetchFont(n) { // returns the local file, downloading it first if
 // Makes the font of page n (1-based) usable; resolves when it is loaded, rejects when it cannot be fetched.
 export function loadPageFont(n) {
   if (fontReady(n)) return Promise.resolve();
-  return (pending[n] ||= (async () => {
-    const src = Platform.OS === 'web' ? url(n) : (await fetchFont(n)).uri;
-    await Font.loadAsync({ [fontName(n)]: src });
-  })().finally(() => { delete pending[n]; }));
+  const key = fontName(n);
+  return (pending[key] ||= (async () => {
+    let src = Platform.OS === 'web' ? url(n) : (await fetchFont(n)).uri;
+    if (dark && Platform.OS === 'web') src = URL.createObjectURL(new Blob([night(new Uint8Array(await (await fetch(src)).arrayBuffer()))]));
+    else if (dark) { const f = new File(dir(), `p${n}d.ttf`); if (!f.exists) await f.write(night(await new File(src).bytes())); src = f.uri; }
+    await Font.loadAsync({ [key]: src });
+  })().finally(() => { delete pending[key]; }));
 }
 
 // Downloads every page font, 4 at a time. Returns true when all 604 are on the device.

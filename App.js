@@ -8,7 +8,7 @@ import * as Sharing from 'expo-sharing';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Q from './quran.json';
-import { fontName, fontReady, loadPageFont, downloadAllFonts } from './mushaf-fonts';
+import { fontName, fontReady, loadPageFont, downloadAllFonts, setFontSet } from './mushaf-fonts';
 import { readCache, writeCache } from './cache';
 import { setReminders, DEFAULT_TIMES } from './reminders';
 import RECITERS from './reciters.json'; // from everyayah.com/data/recitations.js. Translation/dubbed recordings are parked in reciters-translations.json (removed for now, Dec 2026).
@@ -32,6 +32,9 @@ const pageOf = (k) => (masr ? MASR.PAGE[k] : ALL[k].page); // page index where a
 const applyEdition = (e) => { masr = e === 'masr'; START = masr ? MASR.START : START_MD; };
 const FIRST = Q.surahs.map((_, i) => indexOf(i + 1, 1)); // first ayah of each surah
 // The phone's own time picker (on the web, where it does not exist: a prompt), then done([hour, minute]).
+// The key of the colored Tajweed fonts (Quran.com's, for QCF V4): [rule, day color, night color] — the fonts' palettes 0 and 1
+const TAJWEED = [['مد لازم ٦ حركات', '#B50000', '#E30000'], ['مد واجب ٤ أو ٥ حركات', '#F40000', '#FF5E8E'], ['مد جائز ٢ أو ٤ أو ٦ حركات', '#FF7B00', '#FF8E3B'],
+  ['مد طبيعي حركتان', '#CE9E00', '#FFC1E0'], ['غنة وإخفاء', '#09B000', '#26B55D'], ['تفخيم', '#3F48E6', '#3C84D5'], ['قلقلة', '#2FADFF', '#00DEFF'], ['ما لا يُلفظ', '#A5A5A5', '#999999']];
 const MARKS = { read: 'قراءة', hifz: 'حفظ', note: 'ملاحظة' }; // bookmark kinds
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const DEFAULT = { theme: 'light', times: DEFAULT_TIMES, tafsir: 16, reminders: true, goal: 2, streak: 0, read: {}, rate: 1, audio: true, mode: 'normal', reciter: 'Husary_64kbps', downloaded: {} };
@@ -330,7 +333,7 @@ const Btn = ({ t, on, style, sel, one }) => <Pressable onPress={safe(on)} style=
 // The status bar, drawn again only when the theme changes: every redraw of StatusBar re-sends its style to Android, and the
 // app redraws twice a second (audio status), which on some phones makes the bar flicker.
 const Bar = memo(function Bar({ dark }) { return <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} backgroundColor={C.bg} />; });
-const NAMES = { menu: 'الفهرس', search: 'البحث', share: 'مشاركة', counter: 'تم', mark: 'علامة', 'menu-book': 'التفسير', settings: 'الإعدادات' }; // shown under the top-bar icons
+const NAMES = { menu: 'الفهرس', search: 'البحث', share: 'مشاركة', counter: 'تم', mark: 'علامة', 'menu-book': 'التفسير', settings: 'الإعدادات', palette: 'التجويد' }; // shown under the top-bar icons
 const Lbl = ({ t, children }) => <View style={{ alignItems: 'center' }}>{children}<Text style={st.lbl} maxFontSizeMultiplier={1}>{t}</Text></View>; // a player button with its name under it
 const Ico = ({ n, on, style, size = 24, r }) => <Pressable ref={r} onPress={safe(on)} style={[st.btn, style]}><MaterialIcons name={n} size={size} color={C.on} /></Pressable>;
 function Num({ label, v, set, max = 999, min = 1, step = 1, fmt }) { // fmt: shows fmt(v) instead of an input, and the arrows wrap around
@@ -353,6 +356,7 @@ const TOUR = [
   ['search', 'البحث', 'ابحث بكلمة من آية أو باسم سورة.'],
   ['counter', 'تم', 'اضغطه بعد قراءة الصفحة لتُحسب من هدف اليوم.'],
   ['mark', 'علامة', 'احفظ الآية علامةَ قراءة أو حفظ أو ملاحظة.'],
+  ['palette', 'التجويد', 'تلوين أحكام التجويد في الصفحة. اضغط مطوّلًا لمعاني الألوان.'],
   ['settings', 'الإعدادات', 'شكل المصحف، والهدف اليومي، وخطة الختمة، والتنبيهات.'],
   [null, 'الصفحة', 'اسحب لتقليب الصفحات. اضغط على آية لتحديدها، واضغط مطوّلًا لمشاركتها.'],
   ['player', 'التلاوة', 'اختر القارئ، وشغّل من الآية المحددة، وكرّر للحفظ. ويمكنك إعادة هذا الشرح من «الإعدادات».'],
@@ -424,7 +428,7 @@ function App() {
   const spot = (id) => (r) => { spots.current[id] = r; };
   const tutAudio = useRef(null); // whether the audio bar was up before the tutorial raised it
   applyTheme(cfg.theme);
-  applyEdition(cfg.ed);
+  applyEdition(cfg.ed); setFontSet(cfg.tj && cfg.ed !== 'masr', cfg.theme === 'dark');
   const [tut, setTut] = useState(cfg.tutorial ? null : 0); // tutorial step; shown on the first launch
   const [fdl, setFdl] = useState(null); // whole-mushaf font download progress 0..1
   const fcancel = useRef(false);
@@ -593,12 +597,12 @@ function App() {
       .catch((e) => { console.warn(e); ok = true; alert('توقف التحميل، تأكد من الاتصال بالإنترنت ثم اضغط «كمّل»'); })
       .finally(() => { running.current = null; setQueue((q) => (ok ? q.filter((x) => x !== f) : [...q])); }); // paused: already out of the queue
   }, [queue]);
-  const wifi = Network.useNetworkState().type === Network.NetworkStateType.WIFI, auto = useRef(false);
+  const wifi = Network.useNetworkState().type === Network.NetworkStateType.WIFI, auto = useRef(false), offKey = cfg.tj ? 'tjOffline' : 'mushafOffline'; // the font set on screen is the one kept on the phone
   useEffect(() => { // the whole mushaf downloads by itself on Wi-Fi, and an automatic download stops off it
     if (!loaded) return;
     if (!wifi) { if (auto.current) fcancel.current = true; return; }
-    if (fdl == null && mdl == null && !(cfg.ed === 'masr' ? cfg.masr2 : cfg.mushafOffline)) (cfg.ed === 'masr' ? getMasr : downloadMushaf)(true);
-  }, [loaded, wifi, cfg.ed]);
+    if (fdl == null && mdl == null && !(cfg.ed === 'masr' ? cfg.masr2 : cfg[offKey])) (cfg.ed === 'masr' ? getMasr : downloadMushaf)(true);
+  }, [loaded, wifi, cfg.ed, cfg.tj]);
   if (!loaded) return null;
   const go = safe((p) => { setModal(null); page.current = p - 1; visit(p - 1); list.current.scrollToIndex({ index: p - 1, animated: false }); });
   // Tapping an ayah selects it. It never starts audio: while the reciter is reading it moves him to that ayah,
@@ -663,7 +667,7 @@ function App() {
   const shotScale = Math.max(1, 1080 / (width * PixelRatio.get()));
   const downloadMushaf = async (quiet) => {
     fcancel.current = false; auto.current = quiet === true; setFdl(0);
-    try { if (await downloadAllFonts(setFdl, () => fcancel.current)) update({ mushafOffline: true }); }
+    try { if (await downloadAllFonts(setFdl, () => fcancel.current)) update({ [offKey]: true }); }
     catch { auto.current || alert('فشل التحميل، تأكد من الاتصال بالإنترنت'); }
     setFdl(null);
   };
@@ -706,13 +710,13 @@ function App() {
       <Bar dark={cfg.theme === 'dark'} />
       {/* top bar on the page colour: index, search, share on the right; counter, bookmark, tafsir, settings on the left */}
       <View style={st.top}>
-        {[[['menu', () => { setIq(''); setModal('index'); }], ['search', () => setSq('')], ['share', sharePage]],
+        {[[['menu', () => { setIq(''); setModal('index'); }], ['search', () => setSq('')], ['share', sharePage], ...(masr ? [] : [['palette', () => { update({ tj: !cfg.tj }); if (!cfg.tj) setModal('tajweed'); }]])],
           [['counter', onDone], ['mark', () => setMarkAt(cfg.last != null && pageOf(cfg.last) === pg ? cfg.last : START[pg])], ['menu-book', () => setModal('tafsir')], ['settings', () => setModal('settings')]]].map((g, gi) => (
           <View key={gi} style={{ flexDirection: 'row-reverse' }}>
             {g.map(([id, on]) => (
-              <Pressable key={id} ref={spot(id)} onPress={safe(on)} onLongPress={id === 'counter' && kp ? khWard : undefined} hitSlop={4} style={{ paddingHorizontal: 7 * k, paddingVertical: 4, alignItems: 'center' }}>
+              <Pressable key={id} ref={spot(id)} onPress={safe(on)} onLongPress={id === 'counter' && kp ? khWard : id === 'palette' ? () => setModal('tajweed') : undefined} hitSlop={4} style={{ paddingHorizontal: 7 * k, paddingVertical: 4, alignItems: 'center' }}>
                 {id === 'mark' ? <MaterialIcons name={marked ? 'bookmark' : 'bookmark-border'} size={24} color={marked ? C.red : C.accent} />
-                  : <MaterialIcons name={id === 'counter' ? (readToday ? 'check-circle' : 'task-alt') : id} size={24} color={C.accent} />}
+                  : <MaterialIcons name={id === 'counter' ? (readToday ? 'check-circle' : 'task-alt') : id} size={24} color={id === 'palette' && !cfg.tj ? C.btn2 : C.accent} />}
                 {id === 'counter' && <View style={st.badge}><Text style={st.badgeTxt} maxFontSizeMultiplier={1}>{ar((cfg.read?.[dayKey()] || []).length)}</Text></View>}
                 <Text style={[st.lbl, { color: C.accent }]} maxFontSizeMultiplier={1}>{NAMES[id]}</Text>
               </Pressable>))}
@@ -740,7 +744,7 @@ function App() {
               </Pressable>)} />}
           </View>)}
       {/* pages turn sideways (right to left) or, by a setting, downwards; the vertical list is built again once its height is known */}
-      <FlatList ref={list} data={Q.pages} horizontal={!vert} inverted={!vert} pagingEnabled key={width + cfg.mode + cfg.theme + (masr ? 'm' : '') + (vert ? 'v' + (listH > 0) : '')} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
+      <FlatList ref={list} data={Q.pages} horizontal={!vert} inverted={!vert} pagingEnabled key={width + cfg.mode + cfg.theme + (masr ? 'm' : cfg.tj ? 't' : '') + (vert ? 'v' + (listH > 0) : '')} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
         keyExtractor={(_, i) => String(i)} initialNumToRender={2} windowSize={3} extraData={mark} initialScrollIndex={page.current}
         onMomentumScrollEnd={(e) => { page.current = Math.round(vert ? e.nativeEvent.contentOffset.y / listH : e.nativeEvent.contentOffset.x / width); visit(page.current); }}
         getItemLayout={(_, i) => ({ length: vert ? listH : width, offset: (vert ? listH : width) * i, index: i })}
@@ -847,6 +851,18 @@ function App() {
         {modal === 'tafsir' && <Tafsir n={page.current + 1} id={cfg.tafsir} onClose={() => setModal(null)} />}
       </Modal>
 
+      <Modal visible={modal === 'tajweed'} transparent animationType="fade" onRequestClose={() => setModal(null)}>
+        <Pressable style={st.dim} onPress={() => setModal(null)}>
+          <Pressable style={[st.popup, { height: 'auto', padding: 14 }]} onPress={() => {}}>
+            <Text style={[st.title, { marginTop: 0 }]}>معاني ألوان التجويد</Text>
+            {TAJWEED.map(([t, day, night]) => <View key={t} style={[st.field, { justifyContent: 'flex-start', gap: 10 }]}>
+              <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: cfg.theme === 'dark' ? night : day }} /><Text style={st.rowTxt}>{t}</Text></View>)}
+            <Btn t={cfg.tj ? 'إيقاف التلوين' : 'تشغيل التلوين'} on={() => update({ tj: !cfg.tj })} style={st.btn2} />
+            <Btn t="تم" on={() => setModal(null)} />
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       <Modal visible={markAt != null} transparent animationType="fade" onRequestClose={() => { setMarkAt(null); setNote(null); }}>
         <Pressable style={st.dim} onPress={() => { setMarkAt(null); setNote(null); }}>
           {markAt != null && <Pressable style={[st.popup, { height: undefined, padding: 14 }]} onPress={() => {}}>
@@ -884,7 +900,7 @@ function App() {
           <ScrollView contentContainerStyle={[st.sheet, { paddingTop: 0 }]}>
             <Card t="القرآن الكريم يوميًا"><Text style={[st.rowTxt, { textAlign: 'right' }]}>مصحف للقراءة اليومية، مع التفسير والتلاوة وخطة الختمة.</Text></Card>
             <Card t="المصادر">
-              {[['نص المصحف وخطوطه والتفسير الميسر', 'مجمع الملك فهد لطباعة المصحف الشريف (عبر quran.com)'], ['صفحات مصحف مصر', 'تطبيق «مصحف مصر» من وزارة الأوقاف المصرية'],
+              {[['نص المصحف وخطوطه والتفسير الميسر', 'مجمع الملك فهد لطباعة المصحف الشريف (عبر quran.com)'], ['خطوط المصحف وتلوين التجويد', 'Quran fonts provided by Quran Foundation'], ['صفحات مصحف مصر', 'تطبيق «مصحف مصر» من وزارة الأوقاف المصرية'],
                 ['التلاوات', 'everyayah.com و mp3quran.net'], ['نص البحث في الآيات', 'مشروع Tanzil Project\nالرخصة: Creative Commons Attribution 3.0']].map(([a, b]) => (
                 <View key={a} style={{ marginTop: 10 }}><Text style={st.sub}>{a}</Text><Text style={[st.rowTxt, { textAlign: 'right' }]}>{b}</Text></View>))}
               <Pressable onPress={() => Linking.openURL('https://tanzil.net')}><Text style={[st.rowTxt, { textAlign: 'right', color: C.accent, textDecorationLine: 'underline' }]}>tanzil.net</Text></Pressable>
@@ -925,10 +941,10 @@ function App() {
             {masr && <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>مصحف مصر من وزارة الأوقاف المصرية بخط الشمرلي. صفحاته (نحو ٣٥ ميجابايت) تُحمَّل مرة واحدة وتبقى على جهازك.</Text>}
             {!masr && <>
             <Text style={st.sub}>المصحف بدون إنترنت</Text>
-            {cfg.mushafOffline ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ المصحف كاملًا محمّل على جهازك</Text>
+            {cfg[offKey] ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ {cfg.tj ? 'مصحف التجويد' : 'المصحف'} كاملًا محمّل على جهازك</Text>
               : fdl == null ? <Btn t="تحميل المصحف كاملًا" on={downloadMushaf} />
                 : <Btn t={`جاري التحميل ${ar(Math.floor(fdl * 100))}٪ — إلغاء`} style={st.btn2} on={() => { fcancel.current = true; }} />}
-            <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>كل صفحة تفتحها تُحمَّل مرة واحدة وتبقى محفوظة على جهازك. هذا الزر يحمّل الصفحات كلها (نحو ٢١٠ ميجابايت) لتقرأ بدون إنترنت.</Text></>}
+            <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>كل صفحة تفتحها تُحمَّل مرة واحدة وتبقى محفوظة على جهازك. هذا الزر يحمّل الصفحات كلها (نحو {cfg.tj ? '٦٠' : '٢١٠'} ميجابايت) لتقرأ بدون إنترنت.</Text></>}
           </Card>
           <Card t="وردي">
             <Text style={st.sub}>خطة الختمة</Text>
