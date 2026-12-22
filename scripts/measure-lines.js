@@ -1,5 +1,5 @@
 // Adds to quran.json the width of the words of every mushaf line (spaces left out: the app draws its own gaps), in em,
-// w2 with the QCF V2 page fonts and w4 with the colored QCF V4 Tajweed ones (data-raw/v4fonts, from verses.quran.foundation),
+// as w4, drawn with the QCF V4 page fonts (data-raw/v4fonts, from verses.quran.foundation),
 // so the app can size the text to the screen width without measuring on the device.
 // Run after build-data.py:  node scripts/measure-lines.js
 const { chromium } = require('playwright');
@@ -10,7 +10,8 @@ const Q = JSON.parse(fs.readFileSync('quran.json', 'utf8'));
   const font = fs.readFileSync(path.resolve('assets/fonts/UthmanicHafs.ttf')).toString('base64');
   await p.setContent(`<style>@font-face{font-family:H;src:url(data:font/ttf;base64,${font})}</style><span id=s style="font:100px H;white-space:nowrap">بِسۡمِ</span>`);
   await p.evaluate(() => document.fonts.ready);
-  for (const [key, dir] of [['w2', 'v2fonts'], ['w4', 'v4fonts']]) { // data-raw/v2fonts: see fetch-v2.py
+  delete Q.w2; // the QCF V2 fonts of earlier versions
+  for (const [key, dir] of [['w4', 'v4fonts']]) {
     Q[key] = [];
     for (let n = 1; n <= 604; n++) {
       const data = fs.readFileSync(`data-raw/${dir}/p${n}.ttf`).toString('base64');
