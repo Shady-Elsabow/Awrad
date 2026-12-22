@@ -121,7 +121,8 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
     return () => { live = false; clearTimeout(t); };
   }, [round]);
   const first = n <= 2; // pages 1-2: short centered lines
-  const widths = (name.startsWith('qcf4') ? Q.w4 : Q.w2)[n - 1].map((w, i) => w && w + spaces(lines[i]) * GAP), avail = box ? box.w * 0.98 : 0;
+  const widths = (name.startsWith('qcf4') ? Q.w4 : Q.w2)[n - 1].map((w, i) => w && w + spaces(lines[i]) * GAP), avail = box ? box.w * 0.99 : 0;
+  const end = {}; if (!name.startsWith('qcf4')) lines.forEach((l, i) => Array.isArray(l) && l.forEach(([k], j) => { end[k] = `${i}.${j}`; })); // where each ayah ends: its number sign, in green (the Tajweed fonts color theirs)
   const fs = box ? Math.min(avail / median(widths), box.h / 15 / 1.6) : 0; // lines fill the width; a rare longer line shrinks a little
   useEffect(() => { if (ready && fs > 0) onDrawn?.(); }, [ready, fs > 0]);
   return (
@@ -134,7 +135,7 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
         if (typeof l === 'string') return <SurahName key={i} s={+l.slice(1)} h={fs * 1.6} />;
         return (
           <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: Math.min(fs, avail / widths[i]), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingVertical: fs * 0.25, marginVertical: (first ? fs * 0.3 : 0) - fs * 0.25 }}>{/* padding: Android clips tall marks at the view edge */}
-            {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{((j ? ' ' : '') + t).split(' ').flatMap((w, x) => (x ? [<Text key={x} style={{ fontFamily: F, fontSize: (fs * GAP) / 0.292 }}> </Text>, w] : [w]))}</Text>)}
+            {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{((j ? ' ' : '') + t).split(' ').flatMap((w, x, a) => { const g = end[k] === `${i}.${j}` && x === a.length - 1 ? <Text key="m" style={{ color: C.accent }}>{w}</Text> : w; return x ? [<Text key={x} style={{ fontFamily: F, fontSize: (fs * GAP) / 0.292 }}> </Text>, g] : [g]; })}</Text>)}
           </Text>
         );
       })}
