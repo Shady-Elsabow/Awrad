@@ -19,6 +19,7 @@ import { loadSettings, saveSettings } from './settings';
 import { refreshWidget } from './widget';
 import * as MASR from './masr';
 import * as Network from 'expo-network';
+import { useKeepAwake } from 'expo-keep-awake';
 
 const ar = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const F = 'AmiriQuran_400Regular';
@@ -600,6 +601,7 @@ function App() {
       .catch((e) => { console.warn(e); ok = true; alert('توقف التحميل، تأكد من الاتصال بالإنترنت ثم اضغط «كمّل»'); })
       .finally(() => { running.current = null; setQueue((q) => (ok ? q.filter((x) => x !== f) : [...q])); }); // paused: already out of the queue
   }, [queue]);
+  useKeepAwake(); // the screen stays on while the app is open, as with a printed mushaf in hand
   const wifi = Network.useNetworkState().type === Network.NetworkStateType.WIFI, auto = useRef(false), offKey = cfg.tj ? 'tjOffline' : 'mushafOffline'; // the font set on screen is the one kept on the phone
   useEffect(() => { // the whole mushaf downloads by itself on Wi-Fi, and an automatic download stops off it
     if (!loaded) return;
