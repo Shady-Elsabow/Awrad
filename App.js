@@ -115,7 +115,7 @@ const Sign = ({ a, fs }) => ( // 1.15 em tall, its middle 0.19 em above the line
   <View style={{ width: SIGN * fs, height: 1.15 * fs, alignItems: 'center', transform: [{ translateY: 0.385 * fs }] }}>
     <Image source={SIGN_PIC} style={{ width: 0.926 * fs, height: 1.15 * fs, tintColor: C.accent }} />
     <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-      <Text allowFontScaling={false} style={{ fontWeight: 'bold', fontSize: fs * (a > 99 ? 0.46 : 0.58), color: C.text, includeFontPadding: false }}>{ar(a)}</Text>
+      <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: F, fontSize: fs * (a > 99 ? 0.52 : a > 9 ? 0.75 : 0.85), lineHeight: fs, color: C.text, includeFontPadding: false, transform: [{ translateY: -0.1 * fs }] }}>{ar(a)}</Text>
     </View>
   </View>);
 function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { // shot: drawn for the shared picture
