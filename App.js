@@ -105,8 +105,8 @@ const SurahName = ({ s, h }) => { // h: the height of the line it takes in the p
     </ImageBackground>
   );
 };
-// w2 / w4: the width of each line's words alone. QCF V2 lines keep the plain space (0.25 em, the phone's: the font has none);
-// the Tajweed (V4) lines a narrow gap (GAP em), drawn as an Amiri space (0.292 em), the same on every phone.
+// The gap between words, in em: narrow, so the letters come out bigger, as in the printed page. Drawn as an Amiri space
+// (0.292 em), the same on every phone; w2 / w4 hold the width of each line's words alone.
 const GAP = 0.03, spaces = (l) => l.reduce((a, [, t], j) => a + (j ? 1 : 0) + t.split(' ').length - 1, 0);
 function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { // shot: drawn for the shared picture
   const lines = Q.v2[n - 1], name = fontName(n);
@@ -121,7 +121,7 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
     return () => { live = false; clearTimeout(t); };
   }, [round]);
   const first = n <= 2; // pages 1-2: short centered lines
-  const tj = name.startsWith('qcf4'), widths = (tj ? Q.w4 : Q.w2)[n - 1].map((w, i) => w && w + spaces(lines[i]) * (tj ? GAP : 0.25)), avail = box ? box.w * 0.98 : 0;
+  const tj = name.startsWith('qcf4'), widths = (tj ? Q.w4 : Q.w2)[n - 1].map((w, i) => w && w + spaces(lines[i]) * GAP), avail = box ? box.w * 0.99 : 0;
   const fs = box ? Math.min(avail / median(widths), box.h / 15 / 1.6) : 0; // lines fill the width; a rare longer line shrinks a little
   useEffect(() => { if (ready && fs > 0) onDrawn?.(); }, [ready, fs > 0]);
   return (
@@ -134,7 +134,7 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
         if (typeof l === 'string') return <SurahName key={i} s={+l.slice(1)} h={fs * 1.6} />;
         return (
           <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: Math.min(fs, avail / widths[i]), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingVertical: fs * 0.25, marginVertical: (first ? fs * 0.3 : 0) - fs * 0.25 }}>{/* padding: Android clips tall marks at the view edge */}
-            {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{tj ? ((j ? ' ' : '') + t).split(' ').flatMap((w, x) => (x ? [<Text key={x} style={{ fontFamily: F, fontSize: (fs * GAP) / 0.292 }}> </Text>, w] : [w])) : (j ? ' ' : '') + t}</Text>)}
+            {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{((j ? ' ' : '') + t).split(' ').flatMap((w, x) => (x ? [<Text key={x} style={{ fontFamily: F, fontSize: (fs * GAP) / 0.292 }}> </Text>, w] : [w]))}</Text>)}
           </Text>
         );
       })}
