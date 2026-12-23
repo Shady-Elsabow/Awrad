@@ -30,6 +30,9 @@ for i, (p, segs) in enumerate(slots):  # a run of empty lines before a surah sta
     run = []
 assert not run
 for p, line in slots: v2[p].append(line)
+for pg in v2:  # an ayah sign the data puts at the start of a line goes to the end of the line before, as in the printed page
+    for q, l in zip(pg, pg[1:]):
+        if isinstance(q, list) and isinstance(l, list) and ' ' not in l[0][1] and q[-1][0] == l[0][0]: q[-1][1] += ' ' + l.pop(0)[1]; assert l
 pages = [[] for _ in range(604)]
 for k, (s, a, pg, _) in enumerate(ayahs):
     if a == 1: pages[pg] += [f'h{s}'] + (['b'] if s not in (1, 9) else [])
