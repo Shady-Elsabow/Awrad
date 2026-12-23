@@ -38,7 +38,7 @@ const TAJWEED = [['مد لازم ٦ حركات', '#B50000', '#E30000'], ['مد �
   ['مد طبيعي حركتان', '#CE9E00', '#FFC1E0'], ['غنة وإخفاء', '#09B000', '#26B55D'], ['تفخيم', '#3F48E6', '#3C84D5'], ['قلقلة', '#2FADFF', '#00DEFF'], ['ما لا يُلفظ', '#A5A5A5', '#999999']];
 const MARKS = { read: 'قراءة', hifz: 'حفظ', note: 'ملاحظة' }; // bookmark kinds
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
-const DEFAULT = { theme: 'light', times: DEFAULT_TIMES, tafsir: 16, reminders: true, goal: 2, streak: 0, read: {}, rate: 1, audio: true, mode: 'normal', reciter: 'Husary_64kbps', downloaded: {} };
+const DEFAULT = { theme: 'light', times: DEFAULT_TIMES, tafsir: 16, reminders: true, goal: 2, streak: 0, read: {}, rate: 1, audio: false, mode: 'normal', reciter: 'Husary_64kbps', downloaded: {} };
 const reciterOf = (f) => RECITERS.find((r) => r.subfolder === f) || RECITERS[0];
 // Errors are swallowed (logged only) so nothing ever closes the app.
 const safe = (fn) => (...a) => { try { const r = fn(...a); r?.catch?.((e) => console.warn(e)); return r; } catch (e) { console.warn(e); } };
