@@ -108,13 +108,14 @@ const SurahName = ({ s, h }) => { // h: the height of the line it takes in the p
 // The gap between words, in em: narrow, so the letters come out bigger, as in the printed page. Drawn as an Amiri space
 // (0.292 em), the same on every phone; w4 holds the width of each line's words alone.
 const GAP = 0.03, spaces = (l) => l.reduce((a, [, t], j) => a + (j ? 1 : 0) + t.split(' ').length - 1, 0);
-// The ayah number sign, drawn in place of the font's (1.004 em wide, its middle 0.2 em above the line): a green ring, a black
-// number, larger, for weak eyes. SIGN em wide; it sits on the line, so it is moved down to the font sign's middle.
-const SIGN = 1.15;
-const Sign = ({ a, fs }) => (
-  <View style={{ width: SIGN * fs, height: fs, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: Platform.OS === 'web' ? 0 : 0.3 * fs }] }}>{/* Android puts an inline view on the line, web lines its text up with the line's */}
-    <View style={{ width: fs, height: fs, borderRadius: fs / 2, borderWidth: Math.max(1.5, fs * 0.08), borderColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
-      <Text allowFontScaling={false} style={{ fontWeight: 'bold', fontSize: fs * (a > 99 ? 0.6 : 0.72), lineHeight: fs * 0.9, color: C.text, includeFontPadding: false, textAlignVertical: 'center' }}>{ar(a)}</Text>
+// The ayah number sign, drawn in place of the font's (1.004 em wide): the QCF V2 sign in green with a black
+// number, larger, for weak eyes. SIGN em wide.
+const SIGN = 1.1, SIGN_PIC = require('./assets/ayah-sign.png'); // the QCF V2 sign without its number (scripts/ayah-sign.py), 199 x 247
+const Sign = ({ a, fs }) => ( // 1.15 em tall, its middle 0.19 em above the line; an inline view sits on the line, hence translateY
+  <View style={{ width: SIGN * fs, height: 1.15 * fs, alignItems: 'center', transform: [{ translateY: 0.385 * fs }] }}>
+    <Image source={SIGN_PIC} style={{ width: 0.926 * fs, height: 1.15 * fs, tintColor: C.accent }} />
+    <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+      <Text allowFontScaling={false} style={{ fontWeight: 'bold', fontSize: fs * (a > 99 ? 0.46 : 0.58), color: C.text, includeFontPadding: false }}>{ar(a)}</Text>
     </View>
   </View>);
 function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { // shot: drawn for the shared picture
