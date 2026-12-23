@@ -39,7 +39,8 @@ export async function setReminders(on, times = DEFAULT_TIMES, done = false, ask 
   if (status !== 'granted' && ask && canAskAgain) ({ status } = await Notifications.requestPermissionsAsync());
   if (status !== 'granted') return false;
   for (const date of reminderDates(times, new Date(), done))
-    await Notifications.scheduleNotificationAsync({
+    await Notifications.scheduleNotificationAsync({ // one id per time: two rebuilds at once (open and return to the app) replace, not double
+      identifier: `reminder-${date.getTime()}`,
       content: { title: 'وقت وردك من القرآن', body: 'لم تُكمل وردك اليوم بعد، افتح المصحف واقرأ وردك' },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: 'reminders' },
     });
