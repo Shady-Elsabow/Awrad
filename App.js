@@ -107,7 +107,7 @@ const SurahName = ({ s, h }) => { // h: the height of the line it takes in the p
 };
 // The gap between words, in em: narrow, so the letters come out bigger, as in the printed page. Drawn as an Amiri space
 // (0.292 em), the same on every phone; w2 / w4 hold the width of each line's words alone.
-const GAP = 0.03, spaces = (l) => l.reduce((a, [, t], j) => a + (j ? 1 : 0) + t.split(' ').length - 1, 0);
+const GAP = 0.03, SIGN_GAP = 0.15, spaces = (l) => l.reduce((a, [, t], j) => a + (j ? 1 : 0) + t.split(' ').length - 1, 0);
 function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { // shot: drawn for the shared picture
   const lines = Q.v2[n - 1], name = fontName(n);
   const [box, setBox] = useState(null);
@@ -121,10 +121,16 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
     return () => { live = false; clearTimeout(t); };
   }, [round]);
   const first = n <= 2; // pages 1-2: short centered lines
-  const tj = name.startsWith('qcf4'), widths = (tj ? Q.w4 : Q.w2)[n - 1].map((w, i) => w && w + spaces(lines[i]) * GAP), avail = box ? box.w * 0.99 : 0;
+  const end = {}; lines.forEach((l, i) => Array.isArray(l) && l.forEach(([k], j) => { end[k] = `${i}.${j}`; })); // segment j of line i ends ayah k: its last word is the sign
+  const ends = (i, j) => end[lines[i][j][0]] === `${i}.${j}`, tj = name.startsWith('qcf4'), pad = {}; // pad: the gaps beside each sign, so that it stands
+  (tj ? Q.g4 : Q.g2)[n - 1].forEach(([k, r, l]) => { pad[k] = [Math.max(0, SIGN_GAP - r), Math.max(0, SIGN_GAP - l)]; }); // SIGN_GAP em from its words
+  const sgap = (i, j, w) => (w ? ends(i, j) && w === lines[i][j][1].split(' ').length - 1 && pad[lines[i][j][0]][0] : j > 0 && ends(i, j - 1) && pad[lines[i][j - 1][0]][1]); // the gap before word w of segment j, if beside a sign
+  const widths = (tj ? Q.w4 : Q.w2)[n - 1].map((w, i) => w && w + spaces(lines[i]) * GAP + lines[i].reduce((a, [k], j) => a + (ends(i, j) ? pad[k][0] - GAP + (j < lines[i].length - 1 ? pad[k][1] - GAP : 0) : 0), 0)), avail = box ? box.w * 0.99 : 0;
   const fs = box ? Math.min(avail / median(widths), box.h / 15 / 1.6) : 0; // lines fill the width; a rare longer line shrinks a little
-  const size = (i) => Math.min(fs, avail / widths[i]), gap = (i) => { // a shorter line widens its gaps to fill the width, as in the printed page
-    const n = spaces(lines[i]); return first || !n ? GAP : Math.max(GAP, GAP + (avail * 0.995 / size(i) - widths[i]) / n);
+  const size = (i) => Math.min(fs, avail / widths[i]), gap = (i) => { // a shorter line widens its gaps between words to fill the width, as in
+    const l = lines[i], n = spaces(l); // the printed page; the gaps next to an ayah sign stay narrow, the same everywhere
+    const free = n - l.reduce((a, [, t], j) => a + (j > 0 && sgap(i, j, 0) !== false) + (t.includes(' ') && sgap(i, j, t.split(' ').length - 1) !== false), 0);
+    return first || !free ? GAP : Math.max(GAP, GAP + (avail * 0.995 / size(i) - widths[i]) / free);
   };
   useEffect(() => { if (ready && fs > 0) onDrawn?.(); }, [ready, fs > 0]);
   return (
@@ -137,7 +143,7 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
         if (typeof l === 'string') return <SurahName key={i} s={+l.slice(1)} h={fs * 1.6} />;
         return (
           <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: size(i), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingVertical: fs * 0.25, marginVertical: (first ? fs * 0.3 : 0) - fs * 0.25 }}>{/* padding: Android clips tall marks at the view edge */}
-            {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{((j ? ' ' : '') + t).split(' ').flatMap((w, x) => (x ? [<Text key={x} style={{ fontFamily: F, fontSize: (size(i) * gap(i)) / 0.292 }}> </Text>, w] : [w]))}</Text>)}
+            {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{((j ? ' ' : '') + t).split(' ').flatMap((w, x) => (x ? [<Text key={x} style={{ fontFamily: F, fontSize: (size(i) * (sgap(i, j, j ? x - 1 : x) === false ? gap(i) : sgap(i, j, j ? x - 1 : x))) / 0.292 }}> </Text>, w] : [w]))}</Text>)}
           </Text>
         );
       })}

@@ -1,4 +1,4 @@
-// Adds to quran.json the width of the words of every mushaf line (spaces left out: the app draws its own gaps), in em,
+// Adds to quran.json the width of the words of every mushaf line (the sum of its words, each alone: the app draws its own gaps), in em,
 // w2 with the QCF V2 page fonts and w4 with the colored QCF V4 Tajweed ones (data-raw/v4fonts, from verses.quran.foundation),
 // so the app can size the text to the screen width without measuring on the device.
 // Run after build-data.py:  node scripts/measure-lines.js
@@ -17,7 +17,7 @@ const Q = JSON.parse(fs.readFileSync('quran.json', 'utf8'));
       Q[key].push(await p.evaluate(async ([data, lines, n]) => {
         const f = new FontFace(n, `url(data:font/ttf;base64,${data})`); await f.load(); document.fonts.add(f);
         const s = document.getElementById('s'); s.style.fontFamily = n;
-        return lines.map((l) => { if (!Array.isArray(l)) return 0; s.textContent = l.map((x) => x[1]).join('').replace(/ /g, ''); return +(s.getBoundingClientRect().width / 100).toFixed(3); });
+        return lines.map((l) => { if (!Array.isArray(l)) return 0; let w = 0; for (const x of l.flatMap((x) => x[1].split(' '))) { s.textContent = x; w += s.getBoundingClientRect().width; } return +(w / 100).toFixed(3); }); // word by word, as the app draws them
       }, [data, Q.v2[n - 1], key + n]));
     }
   }
