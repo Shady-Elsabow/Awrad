@@ -108,6 +108,15 @@ const SurahName = ({ s, h }) => { // h: the height of the line it takes in the p
 // The gap between words, in em: narrow, so the letters come out bigger, as in the printed page. Drawn as an Amiri space
 // (0.292 em), the same on every phone; w4 holds the width of each line's words alone.
 const GAP = 0.03, spaces = (l) => l.reduce((a, [, t], j) => a + (j ? 1 : 0) + t.split(' ').length - 1, 0);
+// The ayah number sign, drawn in place of the font's (1.004 em wide, its middle 0.2 em above the line): a green ring, a black
+// number, larger, for weak eyes. SIGN em wide; it sits on the line, so it is moved down to the font sign's middle.
+const SIGN = 1.15;
+const Sign = ({ a, fs }) => (
+  <View style={{ width: SIGN * fs, height: fs, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: Platform.OS === 'web' ? 0 : 0.3 * fs }] }}>{/* Android puts an inline view on the line, web lines its text up with the line's */}
+    <View style={{ width: fs, height: fs, borderRadius: fs / 2, borderWidth: Math.max(1.5, fs * 0.08), borderColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
+      <Text allowFontScaling={false} style={{ fontWeight: 'bold', fontSize: fs * (a > 99 ? 0.6 : 0.72), lineHeight: fs * 0.9, color: C.text, includeFontPadding: false, textAlignVertical: 'center' }}>{ar(a)}</Text>
+    </View>
+  </View>);
 function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { // shot: drawn for the shared picture
   const lines = Q.v2[n - 1], name = fontName(n);
   const [box, setBox] = useState(null);
@@ -121,7 +130,8 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
     return () => { live = false; clearTimeout(t); };
   }, [round]);
   const first = n <= 2; // pages 1-2: short centered lines
-  const widths = Q.w4[n - 1].map((w, i) => w && w + spaces(lines[i]) * GAP), avail = box ? box.w * 0.99 : 0;
+  const end = {}; lines.forEach((l, i) => Array.isArray(l) && l.forEach(([k], j) => { end[k] = `${i}.${j}`; })); // the segment each ayah ends in
+  const widths = Q.w4[n - 1].map((w, i) => w && w + spaces(lines[i]) * GAP + lines[i].filter(([k], j) => end[k] === `${i}.${j}`).length * (SIGN - 1.004)), avail = box ? box.w * 0.99 : 0;
   const fs = box ? Math.min(avail / median(widths), box.h / 15 / 1.6) : 0; // lines fill the width; a rare longer line shrinks a little
   useEffect(() => { if (ready && fs > 0) onDrawn?.(); }, [ready, fs > 0]);
   return (
@@ -134,7 +144,7 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
         if (typeof l === 'string') return <SurahName key={i} s={+l.slice(1)} h={fs * 1.6} />;
         return (
           <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: Math.min(fs, avail / widths[i]), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingVertical: fs * 0.25, marginVertical: (first ? fs * 0.3 : 0) - fs * 0.25 }}>{/* padding: Android clips tall marks at the view edge */}
-            {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{((j ? ' ' : '') + t).split(' ').flatMap((w, x) => (x ? [<Text key={x} style={{ fontFamily: F, fontSize: (fs * GAP) / 0.292 }}> </Text>, w] : [w]))}</Text>)}
+            {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{((j ? ' ' : '') + t).split(' ').flatMap((w, x, a) => { const g = end[k] === `${i}.${j}` && x === a.length - 1 ? <Sign key="m" a={ALL[k].a} fs={Math.min(fs, avail / widths[i])} /> : w; return x ? [<Text key={x} style={{ fontFamily: F, fontSize: (fs * GAP) / 0.292 }}> </Text>, g] : [g]; })}</Text>)}
           </Text>
         );
       })}
