@@ -1,26 +1,21 @@
-// The mushaf page fonts (KFGQPC "QCF V4", the colored Tajweed fonts, one per page, ~160 MB in total) are not bundled: each
-// page's font is downloaded from Quran Foundation the first time the page is opened and kept on the device (documents/qcf4).
+// The mushaf page fonts (KFGQPC "QCF V2", one font per page, ~208 MB in total) are not bundled: each page's font is
+// downloaded from the Quran.com CDN the first time the page is opened and kept on the device (documents/qcf2).
 import * as Font from 'expo-font';
 import { Platform } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 
-// Each font holds several color palettes: 0 / 1 Tajweed colors by day / night, 3 / 4 black (white at night) text with colored
-// ayah signs. The palette shown is put first in a copy of the font (p<n>-<palette>.ttf), as phones draw palette 0.
-let pal = 3;
-export const setFontSet = (tajweed, night) => { pal = tajweed ? (night ? 1 : 0) : night ? 4 : 3; };
-const url = (n) => `https://verses.quran.foundation/fonts/quran/hafs/v4/colrv1/ttf/p${n}.ttf`;
-const dir = () => new Directory(Paths.document, 'qcf4');
+// «تلوين التجويد»: the same pages in the colored QCF V4 Tajweed fonts (documents/qcf4); at night their built-in night colors.
+let set = 'qcf2', dark = false; // qcf2 | qcf4
+export const setFontSet = (tajweed, night) => { set = tajweed ? 'qcf4' : 'qcf2'; dark = tajweed && night; };
+const url = (n) => (set === 'qcf4' ? `https://verses.quran.foundation/fonts/quran/hafs/v4/colrv1/ttf/p${n}.ttf` : `https://static.qurancdn.com/fonts/quran/hafs/v2/ttf/p${n}.ttf`);
+const dir = () => new Directory(Paths.document, set);
 const pending = {};
-export const fontName = (n) => `qcf4p${pal}_${n}`;
-const repaint = (b, p) => { // CPAL colorRecordIndices[0] = [p]; in 3 / 4 color 13 (the ayah sign's frame and number) dark green / light green
+export const fontName = (n) => set + (dark ? 'd' : '') + 'p' + n;
+const night = (b) => { // the font's palette 0 (day colors) takes palette 1's (night colors): CPAL colorRecordIndices[0] = [1]
   const v = new DataView(b.buffer, b.byteOffset);
-  for (let i = 0; i < v.getUint16(4); i++) if (v.getUint32(12 + 16 * i) === 0x4350414c) {
-    const o = v.getUint32(20 + 16 * i), r = v.getUint16(o + 12 + 2 * p);
-    v.setUint16(o + 12, r); if (p > 2) v.setUint32(o + v.getUint32(o + 8) + 4 * (r + 13), p === 3 ? 0x2d5314ff : 0x9fbf8fff); // BGRA
-  }
+  for (let i = 0; i < v.getUint16(4); i++) if (v.getUint32(12 + 16 * i) === 0x4350414c) { const o = v.getUint32(20 + 16 * i); v.setUint16(o + 12, v.getUint16(o + 14)); }
   return b;
 };
-try { const old = new Directory(Paths.document, 'qcf2'); if (old.exists) old.delete(); } catch {} // the QCF V2 fonts of earlier versions
 export const fontReady = (n) => Font.isLoaded(fontName(n));
 
 async function fetchFont(n) { // returns the local file, downloading it first if needed (via a .part file, so a broken download is never used)
@@ -39,8 +34,8 @@ export function loadPageFont(n) {
   const key = fontName(n);
   return (pending[key] ||= (async () => {
     let src = Platform.OS === 'web' ? url(n) : (await fetchFont(n)).uri;
-    if (pal && Platform.OS === 'web') src = URL.createObjectURL(new Blob([repaint(new Uint8Array(await (await fetch(src)).arrayBuffer()), pal)]));
-    else if (pal) { const f = new File(dir(), `p${n}-${pal}.ttf`); if (!f.exists) await f.write(repaint(await new File(src).bytes(), pal)); src = f.uri; }
+    if (dark && Platform.OS === 'web') src = URL.createObjectURL(new Blob([night(new Uint8Array(await (await fetch(src)).arrayBuffer()))]));
+    else if (dark) { const f = new File(dir(), `p${n}d.ttf`); if (!f.exists) await f.write(night(await new File(src).bytes())); src = f.uri; }
     await Font.loadAsync({ [key]: src });
   })().finally(() => { delete pending[key]; }));
 }

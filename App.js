@@ -105,19 +105,9 @@ const SurahName = ({ s, h }) => { // h: the height of the line it takes in the p
     </ImageBackground>
   );
 };
-// The gap between words, in em: narrow, so the letters come out bigger, as in the printed page. Drawn as an Amiri space
-// (0.292 em), the same on every phone; w4 holds the width of each line's words alone.
+// w2 / w4: the width of each line's words alone. QCF V2 lines keep the plain space (0.25 em, the phone's: the font has none);
+// the Tajweed (V4) lines a narrow gap (GAP em), drawn as an Amiri space (0.292 em), the same on every phone.
 const GAP = 0.03, spaces = (l) => l.reduce((a, [, t], j) => a + (j ? 1 : 0) + t.split(' ').length - 1, 0);
-// The ayah number sign, drawn in place of the font's (1.004 em wide): the QCF V2 sign in green with a black
-// number, larger, for weak eyes. SIGN em wide.
-const SIGN = 1.1, SIGN_PIC = require('./assets/ayah-sign.png'); // the QCF V2 sign without its number (scripts/ayah-sign.py), 199 x 247
-const Sign = ({ a, fs }) => ( // 1.15 em tall, its middle 0.19 em above the line; an inline view sits on the line, hence translateY
-  <View style={{ width: SIGN * fs, height: 1.15 * fs, alignItems: 'center', transform: [{ translateY: 0.385 * fs }] }}>
-    <Image source={SIGN_PIC} style={{ width: 0.926 * fs, height: 1.15 * fs, tintColor: C.accent }} />
-    <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-      <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: F, fontSize: fs * (a > 99 ? 0.52 : a > 9 ? 0.75 : 0.85), lineHeight: fs, color: C.text, includeFontPadding: false, transform: [{ translateY: -0.1 * fs }] }}>{ar(a)}</Text>
-    </View>
-  </View>);
 function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { // shot: drawn for the shared picture
   const lines = Q.v2[n - 1], name = fontName(n);
   const [box, setBox] = useState(null);
@@ -131,8 +121,7 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
     return () => { live = false; clearTimeout(t); };
   }, [round]);
   const first = n <= 2; // pages 1-2: short centered lines
-  const end = {}; lines.forEach((l, i) => Array.isArray(l) && l.forEach(([k], j) => { end[k] = `${i}.${j}`; })); // the segment each ayah ends in
-  const widths = Q.w4[n - 1].map((w, i) => w && w + spaces(lines[i]) * GAP + lines[i].filter(([k], j) => end[k] === `${i}.${j}`).length * (SIGN - 1.004)), avail = box ? box.w * 0.99 : 0;
+  const tj = name.startsWith('qcf4'), widths = (tj ? Q.w4 : Q.w2)[n - 1].map((w, i) => w && w + spaces(lines[i]) * (tj ? GAP : 0.25)), avail = box ? box.w * 0.98 : 0;
   const fs = box ? Math.min(avail / median(widths), box.h / 15 / 1.6) : 0; // lines fill the width; a rare longer line shrinks a little
   useEffect(() => { if (ready && fs > 0) onDrawn?.(); }, [ready, fs > 0]);
   return (
@@ -145,7 +134,7 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
         if (typeof l === 'string') return <SurahName key={i} s={+l.slice(1)} h={fs * 1.6} />;
         return (
           <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: Math.min(fs, avail / widths[i]), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingVertical: fs * 0.25, marginVertical: (first ? fs * 0.3 : 0) - fs * 0.25 }}>{/* padding: Android clips tall marks at the view edge */}
-            {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{((j ? ' ' : '') + t).split(' ').flatMap((w, x, a) => { const g = end[k] === `${i}.${j}` && x === a.length - 1 ? <Sign key="m" a={ALL[k].a} fs={Math.min(fs, avail / widths[i])} /> : w; return x ? [<Text key={x} style={{ fontFamily: F, fontSize: (fs * GAP) / 0.292 }}> </Text>, g] : [g]; })}</Text>)}
+            {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{tj ? ((j ? ' ' : '') + t).split(' ').flatMap((w, x) => (x ? [<Text key={x} style={{ fontFamily: F, fontSize: (fs * GAP) / 0.292 }}> </Text>, w] : [w])) : (j ? ' ' : '') + t}</Text>)}
           </Text>
         );
       })}
@@ -613,12 +602,12 @@ function App() {
       .finally(() => { running.current = null; setQueue((q) => (ok ? q.filter((x) => x !== f) : [...q])); }); // paused: already out of the queue
   }, [queue]);
   useKeepAwake(); // the screen stays on while the app is open, as with a printed mushaf in hand
-  const wifi = Network.useNetworkState().type === Network.NetworkStateType.WIFI, auto = useRef(false)
+  const wifi = Network.useNetworkState().type === Network.NetworkStateType.WIFI, auto = useRef(false), offKey = cfg.tj ? 'offline4' : 'offline2' // the font set on screen is the one kept on the phone
   useEffect(() => { // the whole mushaf downloads by itself on Wi-Fi, and an automatic download stops off it
     if (!loaded) return;
     if (!wifi) { if (auto.current) fcancel.current = true; return; }
-    if (fdl == null && mdl == null && !(cfg.ed === 'masr' ? cfg.masr2 : cfg.offline4)) (cfg.ed === 'masr' ? getMasr : downloadMushaf)(true);
-  }, [loaded, wifi, cfg.ed]);
+    if (fdl == null && mdl == null && !(cfg.ed === 'masr' ? cfg.masr2 : cfg[offKey])) (cfg.ed === 'masr' ? getMasr : downloadMushaf)(true);
+  }, [loaded, wifi, cfg.ed, cfg.tj]);
   if (!loaded) return null;
   const go = safe((p) => { setModal(null); page.current = p - 1; visit(p - 1); list.current.scrollToIndex({ index: p - 1, animated: false }); });
   // Tapping an ayah selects it. It never starts audio: while the reciter is reading it moves him to that ayah,
@@ -683,7 +672,7 @@ function App() {
   const shotScale = Math.max(1, 1080 / (width * PixelRatio.get()));
   const downloadMushaf = async (quiet) => {
     fcancel.current = false; auto.current = quiet === true; setFdl(0);
-    try { if (await downloadAllFonts(setFdl, () => fcancel.current)) update({ offline4: true }); }
+    try { if (await downloadAllFonts(setFdl, () => fcancel.current)) update({ [offKey]: true }); }
     catch { auto.current || alert('فشل التحميل، تأكد من الاتصال بالإنترنت'); }
     setFdl(null);
   };
@@ -957,10 +946,10 @@ function App() {
             {masr && <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>مصحف مصر من وزارة الأوقاف المصرية بخط الشمرلي. صفحاته (نحو ٣٥ ميجابايت) تُحمَّل مرة واحدة وتبقى على جهازك.</Text>}
             {!masr && <>
             <Text style={st.sub}>المصحف بدون إنترنت</Text>
-            {cfg.offline4 ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ المصحف كاملًا محمّل على جهازك</Text>
+            {cfg[offKey] ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ {cfg.tj ? 'مصحف التجويد' : 'المصحف'} كاملًا محمّل على جهازك</Text>
               : fdl == null ? <Btn t="تحميل المصحف كاملًا" on={downloadMushaf} />
                 : <Btn t={`جاري التحميل ${ar(Math.floor(fdl * 100))}٪ — إلغاء`} style={st.btn2} on={() => { fcancel.current = true; }} />}
-            <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>كل صفحة تفتحها تُحمَّل مرة واحدة وتبقى محفوظة على جهازك. هذا الزر يحمّل الصفحات كلها (نحو ١٦٠ ميجابايت) لتقرأ بدون إنترنت.</Text></>}
+            <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>كل صفحة تفتحها تُحمَّل مرة واحدة وتبقى محفوظة على جهازك. هذا الزر يحمّل الصفحات كلها (نحو {cfg.tj ? '١٦٠' : '٢١٠'} ميجابايت) لتقرأ بدون إنترنت.</Text></>}
           </Card>
           <Card t="وردي">
             <Text style={st.sub}>خطة الختمة</Text>
