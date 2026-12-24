@@ -111,11 +111,13 @@ const GAP = 0.03, SIGN_GAP = 0.15, spaces = (l) => l.reduce((a, [, t], j) => a +
 // The ayah sign of the plain page, in place of the font's: its shape (the QCF V2 sign without its number, scripts/ayah-sign.py)
 // in green, the number in black. SIGN em wide, 1.15 em tall, its middle 0.19 em above the line; an inline view sits on the line.
 const SIGN = 0.926, SIGN_PIC = require('./assets/ayah-sign.png');
-const Sign = ({ a, fs }) => (
+const Sign = ({ a, fs, d = a > 99 ? 0.5 : a > 9 ? 0.66 : 0.8 }) => ( // d: the number's size; its digits drawn close together
   <View style={{ width: SIGN * fs, height: 1.15 * fs, transform: [{ translateY: 0.385 * fs }] }}>
     <Image source={SIGN_PIC} style={{ width: SIGN * fs, height: 1.15 * fs, tintColor: C.accent }} />
-    <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-      <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: F, fontSize: fs * (a > 99 ? 0.44 : a > 9 ? 0.66 : 0.8), lineHeight: fs, color: C.text, includeFontPadding: false, transform: [{ translateY: -0.1 * fs }] }}>{ar(a)}</Text>
+    <View style={{ position: 'absolute', top: 0, bottom: 0, left: -fs, right: -fs, alignItems: 'center', justifyContent: 'center' }}>{/* wider than the sign: the number never wraps */}
+      <View style={{ flexDirection: 'row', direction: 'ltr', transform: [{ translateY: -0.2 * fs }] }}>{/* one digit per box: close together, the same on every phone */}
+        {ar(a).split('').map((c, x) => <Text key={x} allowFontScaling={false} style={{ width: 0.4 * d * fs, textAlign: 'center', fontFamily: F, fontSize: d * fs, lineHeight: fs, color: C.text, includeFontPadding: false }}>{c}</Text>)}
+      </View>
     </View>
   </View>);
 function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { // shot: drawn for the shared picture
