@@ -115,7 +115,7 @@ const Sign = ({ a, fs, d = a > 99 ? 0.5 : a > 9 ? 0.66 : 0.8 }) => ( // d: the n
   <View style={{ width: SIGN * fs, height: 1.15 * fs, transform: [{ translateY: 0.385 * fs }] }}>
     <Image source={SIGN_PIC} style={{ width: SIGN * fs, height: 1.15 * fs, tintColor: C.accent }} />
     <View style={{ position: 'absolute', top: 0, bottom: 0, left: -fs, right: -fs, alignItems: 'center', justifyContent: 'center' }}>{/* wider than the sign: the number never wraps */}
-      <View style={{ flexDirection: 'row', direction: 'ltr', transform: [{ translateY: -0.2 * fs }] }}>{/* one digit per box: close together, the same on every phone */}
+      <View style={{ flexDirection: 'row', direction: 'ltr', transform: [{ translateX: -0.11 * d * fs }, { translateY: -0.2 * fs }] }}>{/* one digit per box: close together, the same on every phone */}
         {ar(a).split('').map((c, x) => <Text key={x} allowFontScaling={false} style={{ width: 0.4 * d * fs, textAlign: 'center', fontFamily: F, fontSize: d * fs, lineHeight: fs, color: C.text, includeFontPadding: false }}>{c}</Text>)}
       </View>
     </View>
