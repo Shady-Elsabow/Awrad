@@ -1,8 +1,10 @@
 // The mushaf page fonts (KFGQPC "QCF V2", one font per page, ~208 MB in total) are not bundled: each page's font is
-// downloaded from the Quran.com CDN the first time the page is opened and kept on the device (documents/qcf2).
+// downloaded from the Quran.com CDN the first time the page is opened and kept on the device (documents/qcf2). The first time it
+// is shown its letters are made bolder (bold-font.js) and the bold file (p<n>b.ttf) takes its place.
 import * as Font from 'expo-font';
 import { Platform } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
+import { bolden } from './bold-font';
 
 // «تلوين التجويد»: the same pages in the colored QCF V4 Tajweed fonts (documents/qcf4); at night their built-in night colors.
 let set = 'qcf2', dark = false; // qcf2 | qcf4
@@ -20,10 +22,10 @@ export const fontReady = (n) => Font.isLoaded(fontName(n));
 
 async function fetchFont(n) { // returns the local file, downloading it first if needed (via a .part file, so a broken download is never used)
   const d = dir(); if (!d.exists) d.create({ idempotent: true });
-  const f = new File(d, `p${n}.ttf`);
+  const f = new File(d, `p${n}.ttf`), bold = new File(d, `p${n}b.ttf`); if (bold.exists) return bold;
   if (!f.exists) {
     const part = new File(d, `p${n}.part`); if (part.exists) part.delete();
-    await File.downloadFileAsync(url(n), part); part.move(f);
+    await File.downloadFileAsync(url(n), part); await part.move(f);
   }
   return f;
 }
@@ -33,9 +35,15 @@ export function loadPageFont(n) {
   if (fontReady(n)) return Promise.resolve();
   const key = fontName(n);
   return (pending[key] ||= (async () => {
+    const edit = set === 'qcf2' ? bolden : dark && night;
     let src = Platform.OS === 'web' ? url(n) : (await fetchFont(n)).uri;
-    if (dark && Platform.OS === 'web') src = URL.createObjectURL(new Blob([night(new Uint8Array(await (await fetch(src)).arrayBuffer()))]));
-    else if (dark) { const f = new File(dir(), `p${n}d.ttf`); if (!f.exists) await f.write(night(await new File(src).bytes())); src = f.uri; }
+    if (edit && Platform.OS === 'web') src = URL.createObjectURL(new Blob([edit(new Uint8Array(await (await fetch(src)).arrayBuffer()))]));
+    else if (edit === night) { const f = new File(dir(), `p${n}d.ttf`); if (!f.exists) await f.write(night(await new File(src).bytes())); src = f.uri; }
+    else if (edit && !src.endsWith('b.ttf')) {
+      const raw = new File(src), d = dir(), part = new File(d, `p${n}b.part`), f = new File(d, `p${n}b.ttf`);
+      if (part.exists) part.delete();
+      await part.write(bolden(await raw.bytes())); await part.move(f); src = f.uri; raw.delete();
+    }
     await Font.loadAsync({ [key]: src });
   })().finally(() => { delete pending[key]; }));
 }

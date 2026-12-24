@@ -116,7 +116,7 @@ const Sign = ({ a, fs, d = a > 99 ? 0.5 : a > 9 ? 0.66 : 0.8 }) => ( // d: the n
     <Image source={SIGN_PIC} style={{ width: SIGN * fs, height: 1.15 * fs, tintColor: C.accent }} />
     <View style={{ position: 'absolute', top: 0, bottom: 0, left: -fs, right: -fs, alignItems: 'center', justifyContent: 'center' }}>{/* wider than the sign: the number never wraps */}
       <View style={{ flexDirection: 'row', direction: 'ltr', transform: [{ translateX: -0.11 * d * fs }, { translateY: -0.2 * fs }] }}>{/* one digit per box: close together, the same on every phone */}
-        {ar(a).split('').map((c, x) => <Text key={x} allowFontScaling={false} style={{ width: 0.4 * d * fs, textAlign: 'center', fontFamily: F, fontSize: d * fs, lineHeight: fs, color: C.text, includeFontPadding: false }}>{c}</Text>)}
+        {ar(a).split('').map((c, x) => <Text key={x} allowFontScaling={false} style={{ width: 0.4 * d * fs, textAlign: 'center', fontFamily: F, fontWeight: 'bold', fontSize: d * fs, lineHeight: fs, color: C.text, includeFontPadding: false }}>{c}</Text>)}
       </View>
     </View>
   </View>);
@@ -151,7 +151,7 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
       {!ready && failed && <Pressable onPress={() => setRound(round + 1)} style={{ alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 4, borderRadius: 12, backgroundColor: C.accent }}><Text style={{ color: C.onAccent, fontSize: 12, fontWeight: 'bold' }}>إعادة المحاولة</Text></Pressable>}
       {!ready && <FlowText lines={flow} cur={cur} onAyah={onAyah} onShare={onShare} />}
       {ready && fs > 0 && lines.map((l, i) => {
-        if (l === 'b') return <Text key={i} allowFontScaling={false} numberOfLines={1} style={[st.qline, { fontSize: fs * 0.85, textAlign: 'center' }]}>{BASMALA}</Text>;
+        if (l === 'b') return <Text key={i} allowFontScaling={false} numberOfLines={1} style={[st.qline, { fontSize: fs * 0.85, fontWeight: 'bold', textAlign: 'center' }]}>{BASMALA}</Text>;
         if (typeof l === 'string') return <SurahName key={i} s={+l.slice(1)} h={fs * 1.6} />;
         return (
           <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: size(i), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingVertical: fs * 0.25, marginVertical: (first ? fs * 0.3 : 0) - fs * 0.25 }}>{/* padding: Android clips tall marks at the view edge */}
