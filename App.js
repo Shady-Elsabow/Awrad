@@ -4,7 +4,6 @@ import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
 import { captureRef } from 'react-native-view-shot';
-import * as Sharing from 'expo-sharing';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Q from './quran.json';
@@ -448,7 +447,7 @@ function App() {
   const [note, setNote] = useState(null); // note text while «ملاحظة» is being written
   const [iq, setIq] = useState(''); // what is typed in the index
   const [shot, setShot] = useState(null); // page number being drawn off-screen for the share button
-  const shotRef = useRef();
+  const shotRef = useRef(), shots = useRef([]); // the pictures taken so far
   const spots = useRef({}); // buttons the tutorial points at
   const spot = (id) => (r) => { spots.current[id] = r; };
   const tutAudio = useRef(null); // whether the audio bar was up before the tutorial raised it
@@ -674,21 +673,24 @@ function App() {
     const i = tracks.current.findIndex((t, j) => t.k === k && (d > 0 ? j > pos : j < pos));
     if (cur == null || i < 0) playFrom(k); else if (timed) jump(i); else pl.skipTo(i);
   };
-  // Share button: a picture of the current mushaf page alone - no bars, buttons or labels - shaped like the phone's
-  // screen and at least 1080 px wide. The page is drawn off-screen (ShotPage below), captured, then handed to the share sheet.
+  // Share button: pictures of the two facing pages, as in an open mushaf (3 and 4), in one message. Each is the page alone - no
+  // bars, buttons or labels - shaped like the phone's screen and at least 1080 px wide. The pages are drawn off-screen one after
+  // the other (at the end of this file), captured, then handed together to the share sheet.
   const sharePage = safe(async () => {
     if (shot) return;
-    const n = page.current + 1;
-    try { await (masr ? MASR.pagePic(n) : loadPageFont(n)); } catch { return alert('تعذر تجهيز صورة الصفحة، تأكد من الاتصال بالإنترنت'); }
-    setShot(n);
+    const n = page.current + 1 - (page.current % 2); // the odd page of the pair
+    try { await Promise.all([n, n + 1].map((p) => (masr ? MASR.pagePic(p) : loadPageFont(p)))); } catch { return alert('تعذر تجهيز صورة الصفحة، تأكد من الاتصال بالإنترنت'); }
+    shots.current = []; setShot(n);
   });
   const onShot = safe(async () => {
     await new Promise((r) => setTimeout(r, 200)); // let the page be painted
     try {
-      const uri = await captureRef(shotRef, { format: 'png', quality: 1, result: 'tmpfile' });
-      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'مشاركة الصفحة' });
-    } catch (e) { console.warn(e); alert('تعذر إنشاء صورة الصفحة'); }
-    setShot(null);
+      shots.current.push(await captureRef(shotRef, { format: 'png', quality: 1, result: 'data-uri' }));
+      if (shots.current.length < 2) return setShot(shot + 1);
+      setShot(null);
+      // loaded here: the module does not exist on web. It writes the pictures itself, where other apps may read them
+      await require('react-native-share').default.open({ urls: shots.current, filenames: [`page-${shot - 1}.png`, `page-${shot}.png`], type: 'image/png', title: 'مشاركة الصفحتين', useInternalStorage: true, failOnCancel: false });
+    } catch (e) { console.warn(e); setShot(null); alert('تعذر إنشاء صورة الصفحة'); }
   });
   const shotScale = Math.max(1, 1080 / (width * PixelRatio.get()));
   const downloadMushaf = async (quiet) => {
@@ -1054,7 +1056,7 @@ function App() {
           </Pressable>
         </Pressable>
       </Modal>
-      {shot && <View ref={shotRef} collapsable={false} testID="shot" pointerEvents="none"
+      {shot && <View key={shot} ref={shotRef} collapsable={false} testID="shot" pointerEvents="none"
         style={{ position: 'absolute', top: 0, left: -width * shotScale - 100, width: width * shotScale, height: winH * shotScale, backgroundColor: C.bg, paddingHorizontal: width * shotScale * 0.03, paddingVertical: winH * shotScale * 0.045 }}>
         <PageHead n={shot} />
         <View style={{ flex: 1 }}>{masr ? <PicPage n={shot} cur={null} onDrawn={onShot} /> : <MushafLines n={shot} lines={Q.pages[shot - 1]} cur={null} shot onDrawn={onShot} />}</View>
