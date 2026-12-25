@@ -1,8 +1,8 @@
 # Builds quran.json:
 #  - ayahs: [surah, ayah, page (0-based), juz] in mushaf order
 #  - pages: per page, for the large-text mode: "h<surah>" (surah header), "b" (basmala) or [[ayahIndex, text]] (KFGQPC Hafs text)
-#  - v2:    per page, for the Tajweed coloring, the 15 lines of the Madina mushaf (1421H print) as QCF V2 glyph codes: "h<surah>", "b" or [[ayahIndex, codes], ...]
-#  - v1, w1 and the final page of every ayah: added by build-v1.py
+#  - v2:    (build-v1.py takes it out again) per page, the 15 lines of the Madina mushaf (1421H print) as QCF V2 glyph codes: "h<surah>", "b" or [[ayahIndex, codes], ...]
+#  - v1, w1, v4, w4 and the final page of every ayah: added by build-v1.py
 # Sources: api.quran.com (data-raw/qpc: Hafs text, fetch-qpc.py; data-raw/v2: V2 glyphs with page and line of every word,
 # fetch-v2.py) and Tanzil via api.alquran.cloud (data-raw/q.json: surah names and juz).
 # Page breaks follow the V2 layout (56 ayahs sit on a neighbouring page compared with the 1405H print).
