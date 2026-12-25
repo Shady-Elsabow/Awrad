@@ -31,10 +31,10 @@ const grow = ({ X, Y }, side, s) => { // each point moves s along the bisector o
   return { X: nx, Y: ny };
 };
 
-export function bolden(b) { // Uint8Array -> Uint8Array
+export function bolden(b, k = 1) { // Uint8Array -> Uint8Array; k: how much of the 1/32 em
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength), T = {}, count = v.getUint16(4);
   for (let i = 0; i < count; i++) { const r = 12 + 16 * i; T[String.fromCharCode(...b.subarray(r, r + 4))] = { r, o: v.getUint32(r + 8), n: v.getUint32(r + 12) }; }
-  const G = T.glyf.o, long = v.getInt16(T.head.o + 50), glyphs = v.getUint16(T.maxp.o + 4), metrics = v.getUint16(T.hhea.o + 34), s = v.getUint16(T.head.o + 18) / 64, m = Math.ceil(s);
+  const G = T.glyf.o, long = v.getInt16(T.head.o + 50), glyphs = v.getUint16(T.maxp.o + 4), metrics = v.getUint16(T.hhea.o + 34), s = (k * v.getUint16(T.head.o + 18)) / 64, m = Math.ceil(s);
   const loc = (i) => (long ? v.getUint32(T.loca.o + 4 * i) : 2 * v.getUint16(T.loca.o + 2 * i)), loca = new Uint8Array(4 * (glyphs + 1)), lv = new DataView(loca.buffer);
   const out = new Uint8Array(T.glyf.n * 2 + 1024), w = new DataView(out.buffer), side = b.slice(T.hmtx.o, T.hmtx.o + T.hmtx.n), sv = new DataView(side.buffer);
   let p = 0;

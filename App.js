@@ -27,9 +27,11 @@ const COUNT = Q.surahs.map((_, i) => ALL.filter((x) => x.s === i + 1).length);
 const SURAHS = Q.surahs.map(([name, p], i) => ({ name, p, i, short: '', subfolder: String(i + 1) })); // in the shape the name search takes
 const START_MD = Q.pages.map((_, i) => ALL.findIndex((x) => x.page === i)); // first ayah index of each page
 // The mushaf edition: Madina (drawn with its page fonts) or «مصحف مصر» (page pictures, see masr.js). Both have 604 pages.
-let masr = false, START = START_MD;
-const pageOf = (k) => (masr ? MASR.PAGE[k] : ALL[k].page); // page index where ayah k starts
-const applyEdition = (e) => { masr = e === 'masr'; START = masr ? MASR.START : START_MD; };
+// The Tajweed coloring follows its own print, where 56 ayahs sit on a neighbouring page.
+let masr = false, tajweed = false, START = START_MD;
+const PAGE_TJ = [], START_TJ = Q.v2.map((p, i) => { const a = p.filter(Array.isArray).flat(); a.forEach(([k]) => { PAGE_TJ[k] = i; }); return a[0][0]; });
+const pageOf = (k) => (masr ? MASR.PAGE[k] : tajweed ? PAGE_TJ[k] : ALL[k].page); // page index where ayah k starts
+const applyEdition = (e, tj) => { masr = e === 'masr'; tajweed = !masr && !!tj; START = masr ? MASR.START : tajweed ? START_TJ : START_MD; };
 const FIRST = Q.surahs.map((_, i) => indexOf(i + 1, 1)); // first ayah of each surah
 // The phone's own time picker (on the web, where it does not exist: a prompt), then done([hour, minute]).
 // The key of the colored Tajweed fonts (Quran.com's, for QCF V4): [rule, day color, night color] — the fonts' palettes 0 and 1
@@ -104,23 +106,23 @@ const SurahName = ({ s, h }) => { // h: the height of the line it takes in the p
     </ImageBackground>
   );
 };
-// The gap between words, in em: narrow, so the letters come out bigger, as in the printed page. Drawn as an Amiri space
-// (0.292 em), the same on every phone; w2 / w4 hold the width of each line's words alone.
+// Tajweed only (the plain page is the printed one: its glyphs side by side). The gap between words, in em: narrow, so the letters come out bigger, as in the printed page. Drawn as an Amiri space
+// (0.292 em), the same on every phone; w4 holds the width of each line's words alone.
 const GAP = 0.03, SIGN_GAP = 0.15, spaces = (l) => l.reduce((a, [, t], j) => a + (j ? 1 : 0) + t.split(' ').length - 1, 0);
-// The ayah sign of the plain page, in place of the font's: its shape (the QCF V2 sign without its number, scripts/ayah-sign.py)
-// in green, the number in black. SIGN em wide, 1.15 em tall, its middle 0.19 em above the line; an inline view sits on the line.
+// The ayah sign of the plain page, in the place of the font's own (w em wide): its shape (the QCF V2 sign without its number,
+// scripts/ayah-sign.py) in green, the number in black. SIGN em wide, 1.15 em tall (smaller on pages 1-2, where its place is narrow); an inline view sits on the line.
 const SIGN = 0.926, SIGN_PIC = require('./assets/ayah-sign.png');
-const Sign = ({ a, fs, d = a > 99 ? 0.5 : a > 9 ? 0.66 : 0.8 }) => ( // d: the number's size; its digits drawn close together
-  <View style={{ width: SIGN * fs, height: 1.15 * fs, transform: [{ translateY: 0.385 * fs }] }}>
-    <Image source={SIGN_PIC} style={{ width: SIGN * fs, height: 1.15 * fs, tintColor: C.accent }} />
-    <View style={{ position: 'absolute', top: 0, bottom: 0, left: -fs, right: -fs, alignItems: 'center', justifyContent: 'center' }}>{/* wider than the sign: the number never wraps */}
-      <View style={{ flexDirection: 'row', direction: 'ltr', transform: [{ translateX: -0.11 * d * fs }, { translateY: -0.2 * fs }] }}>{/* one digit per box: close together, the same on every phone */}
-        {ar(a).split('').map((c, x) => <Text key={x} allowFontScaling={false} style={{ width: 0.4 * d * fs, textAlign: 'center', fontFamily: F, fontWeight: 'bold', fontSize: d * fs, lineHeight: fs, color: C.text, includeFontPadding: false }}>{c}</Text>)}
+const Sign = ({ a, w, fs, f = fs * Math.min(1, (0.85 * w) / SIGN), d = a > 99 ? 0.5 : a > 9 ? 0.66 : 0.8 }) => ( // d: the number's size; its digits drawn close together
+  <View style={{ width: w * fs, height: 1.15 * f, alignItems: 'center', transform: [{ translateY: 0.575 * f - 0.29 * fs }] }}>
+    <Image source={SIGN_PIC} style={{ width: SIGN * f, height: 1.15 * f, tintColor: C.accent }} />
+    <View style={{ position: 'absolute', top: 0, bottom: 0, left: -f, right: -f, alignItems: 'center', justifyContent: 'center' }}>{/* wider than the sign: the number never wraps */}
+      <View style={{ flexDirection: 'row', direction: 'ltr', transform: [{ translateX: -0.11 * d * f }, { translateY: -0.2 * f }] }}>{/* one digit per box: close together, the same on every phone */}
+        {ar(a).split('').map((c, x) => <Text key={x} allowFontScaling={false} style={{ width: 0.4 * d * f, textAlign: 'center', fontFamily: F, fontWeight: 'bold', fontSize: d * f, lineHeight: f, color: C.text, includeFontPadding: false }}>{c}</Text>)}
       </View>
     </View>
   </View>);
 function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { // shot: drawn for the shared picture
-  const lines = Q.v2[n - 1], name = fontName(n);
+  const name = fontName(n), tj = name.startsWith('qcf4'), lines = (tj ? Q.v2 : Q.v1)[n - 1];
   const [box, setBox] = useState(null);
   const [ready, setReady] = useState(fontReady(n));
   const [failed, setFailed] = useState(false);
@@ -133,15 +135,16 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
   }, [round]);
   const first = n <= 2; // pages 1-2: short centered lines
   const end = {}; lines.forEach((l, i) => Array.isArray(l) && l.forEach(([k], j) => { end[k] = `${i}.${j}`; })); // segment j of line i ends ayah k: its last word is the sign
-  const ends = (i, j) => end[lines[i][j][0]] === `${i}.${j}`, tj = name.startsWith('qcf4'), pad = {}; // pad: the gaps beside each sign, so that it stands
-  (tj ? Q.g4 : Q.g2)[n - 1].forEach(([k, r, l, w]) => { pad[k] = [Math.max(0, SIGN_GAP - r), Math.max(0, SIGN_GAP - l), w]; }); // SIGN_GAP em from its words
+  const ends = (i, j) => end[lines[i][j][0]] === `${i}.${j}`, pad = {}; // pad: the gaps beside each sign, so that it stands
+  Q.g4[n - 1].forEach(([k, r, l]) => { pad[k] = [Math.max(0, SIGN_GAP - r), Math.max(0, SIGN_GAP - l)]; }); // SIGN_GAP em from its words
   const sgap = (i, j, w) => (w ? ends(i, j) && w === lines[i][j][1].split(' ').length - 1 && pad[lines[i][j][0]][0] : j > 0 && ends(i, j - 1) && pad[lines[i][j - 1][0]][1]); // the gap before word w of segment j, if beside a sign
-  const widths = (tj ? Q.w4 : Q.w2)[n - 1].map((w, i) => w && w + spaces(lines[i]) * GAP + lines[i].reduce((a, [k], j) => a + (ends(i, j) ? pad[k][0] - GAP + (j < lines[i].length - 1 ? pad[k][1] - GAP : 0) + (tj ? 0 : SIGN - pad[k][2]) : 0), 0)), avail = box ? box.w * 0.99 : 0;
-  const fs = box ? Math.min(avail / median(widths), box.h / 15 / 1.6) : 0; // lines fill the width; a rare longer line shrinks a little
+  const widths = !tj ? Q.w1[n - 1] : Q.w4[n - 1].map((w, i) => w && w + spaces(lines[i]) * GAP + lines[i].reduce((a, [k], j) => a + (ends(i, j) ? pad[k][0] - GAP + (j < lines[i].length - 1 ? pad[k][1] - GAP : 0) : 0), 0)), avail = box ? box.w * 0.99 : 0;
+  const fs = box ? Math.min(avail / median(widths), box.h / 15 / (first && !tj ? 1.25 : 1.6)) : 0; // lines fill the width; a rare longer line shrinks a little
   const size = (i) => Math.min(fs, avail / widths[i]), gap = (i) => { // a shorter line widens its gaps between words to fill the width, as in
     const l = lines[i], n = spaces(l); // the printed page; the gaps next to an ayah sign stay narrow, the same everywhere
     const free = n - l.reduce((a, [, t], j) => a + (j > 0 && sgap(i, j, 0) !== false) + (t.includes(' ') && sgap(i, j, t.split(' ').length - 1) !== false), 0);
-    return first || !free ? GAP : Math.max(GAP, GAP + (avail * 0.995 / size(i) - widths[i]) / free);
+    const short = widths[i] / median(widths); // a much shorter line (the end of a surah) stays in the middle, as printed
+    return first || !free || short < (Array.isArray(lines[i + 1]) ? 0.7 : 0.8) ? GAP : Math.max(GAP, GAP + (avail * 0.995 / size(i) - widths[i]) / free);
   };
   useEffect(() => { if (ready && fs > 0) onDrawn?.(); }, [ready, fs > 0]);
   return (
@@ -154,8 +157,8 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
         if (typeof l === 'string') return <SurahName key={i} s={+l.slice(1)} h={fs * 1.6} />;
         return (
           <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: size(i), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingVertical: fs * 0.55, marginVertical: (first ? fs * 0.3 : 0) - fs * 0.55, marginHorizontal: -0.28 * fs, maxWidth: box.w + 0.56 * fs, zIndex: lines.length - i }}>{/* the box is larger than the line, which stays where it is: a mark or letter past the edge of its box is cut off (the tallest is 1.63 em). zIndex: a tap where two boxes overlap goes to the upper line, whose letters are there */}
-            {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{((j ? ' ' : '') + t).split(' ').flatMap((w, x, a) => { const g = !tj && ends(i, j) && x === a.length - 1 ? <Sign key="m" a={ALL[k].a} fs={size(i)} /> : w; if (!x) return [g]; const sg = sgap(i, j, j ? x - 1 : x), em = sg === false ? gap(i) : sg, c = em > 0.19 ? Math.ceil(em / 0.1) : 1; // a wide gap is many small spaces: one big space is taller than the letters and pushes them out of the line
-              return [<Text key={x} style={{ fontFamily: F, fontSize: (size(i) * em) / 0.292 / c }}>{'\u00A0'.repeat(c)}</Text>, g]; })}</Text>)}
+            {l.map(([k, t, w], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{!tj ? [t, w && <Sign key="m" a={ALL[k].a} w={w} fs={size(i)} />] : ((j ? ' ' : '') + t).split(' ').flatMap((w, x, a) => { if (!x) return [w]; const sg = sgap(i, j, j ? x - 1 : x), em = sg === false ? gap(i) : sg, c = em > 0.19 ? Math.ceil(em / 0.1) : 1; // a wide gap is many small spaces: one big space is taller than the letters and pushes them out of the line
+              return [<Text key={x} style={{ fontFamily: F, fontSize: (size(i) * em) / 0.292 / c }}>{'\u00A0'.repeat(c)}</Text>, w]; })}</Text>)}
           </Text>
         );
       })}
@@ -272,7 +275,7 @@ function Tafsir({ n, id, onClose }) {
         const M = require('./tafsir-muyassar.json'); let f = first; while (f > 0 && !M[f]) f--;
         return setRows(build((k) => (k === first ? M[f] : M[k])));
       }
-      const ck = `${id}-${masr ? 'm' : ''}${n}`, cached = readCache('tafsir', ck); // every tafsir page the user opens is kept on the device
+      const ck = `${id}-${masr ? 'm' : tajweed ? '' : 'a'}${n}`, cached = readCache('tafsir', ck); // every tafsir page the user opens is kept on the device
       if (cached) return setRows(cached);
       const by = {};
       for (let mp = ALL[first].page + 1; mp <= ALL[last].page + 1; mp++) for (let pg = 1; pg; ) { const d = await tafsirApi(`${id}/by_page/${mp}?per_page=50&page=${pg}`); d.tafsirs.forEach((t) => { by[t.verse_key] = stripHtml(t.text); }); pg = d.pagination?.next_page; } // by the Madina pages its ayahs are on
@@ -332,7 +335,7 @@ function Page({ lines, n, width, height, fit, cur, onAyah, onShare }) {
   return (
     <View style={[st.page, fit && st.pageFit, { width, height }]}>
       <PageHead n={n} />
-      {fit && masr ? <PicPage n={n} cur={cur} onAyah={onAyah} onShare={onShare} /> : fit ? <MushafLines n={n} lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} /> : <FlowText lines={masr ? flowLines(n) : lines} cur={cur} onAyah={onAyah} onShare={onShare} />}
+      {fit && masr ? <PicPage n={n} cur={cur} onAyah={onAyah} onShare={onShare} /> : fit ? <MushafLines n={n} lines={tajweed ? flowLines(n) : lines} cur={cur} onAyah={onAyah} onShare={onShare} /> : <FlowText lines={masr || tajweed ? flowLines(n) : lines} cur={cur} onAyah={onAyah} onShare={onShare} />}
       <Text style={[st.num, fit && st.noLine]}>{ar(n)}</Text>
     </View>
   );
@@ -453,7 +456,7 @@ function App() {
   const spot = (id) => (r) => { spots.current[id] = r; };
   const tutAudio = useRef(null); // whether the audio bar was up before the tutorial raised it
   applyTheme(cfg.theme);
-  applyEdition(cfg.ed); setFontSet(cfg.tj && cfg.ed !== 'masr', cfg.theme === 'dark');
+  applyEdition(cfg.ed, cfg.tj); setFontSet(tajweed, cfg.theme === 'dark');
   const [tut, setTut] = useState(cfg.tutorial ? null : 0); // tutorial step; shown on the first launch
   const [fdl, setFdl] = useState(null); // whole-mushaf font download progress 0..1
   const fcancel = useRef(false);
@@ -623,7 +626,7 @@ function App() {
       .finally(() => { running.current = null; setQueue((q) => (ok ? q.filter((x) => x !== f) : [...q])); }); // paused: already out of the queue
   }, [queue]);
   useKeepAwake(); // the screen stays on while the app is open, as with a printed mushaf in hand
-  const wifi = Network.useNetworkState().type === Network.NetworkStateType.WIFI, auto = useRef(false), offKey = cfg.tj ? 'offline4' : 'offline2' // the font set on screen is the one kept on the phone
+  const wifi = Network.useNetworkState().type === Network.NetworkStateType.WIFI, auto = useRef(false), offKey = cfg.tj ? 'offline4' : 'offline1' // the font set on screen is the one kept on the phone
   useEffect(() => { // the whole mushaf downloads by itself on Wi-Fi, and an automatic download stops off it
     if (!loaded) return;
     if (!wifi) { if (auto.current) fcancel.current = true; return; }
@@ -711,10 +714,11 @@ function App() {
   const setEdition = (e) => { // stays on the same ayahs
     if ((cfg.ed === 'masr') === (e === 'masr')) return;
     const k = START[page.current];
-    applyEdition(e); page.current = pageOf(k); visit(page.current);
+    applyEdition(e, cfg.tj); page.current = pageOf(k); visit(page.current);
     update({ ed: e });
     if (masr && !cfg.masr2 && mdl == null) getMasr();
   };
+  const setTj = () => { applyEdition(cfg.ed, !cfg.tj); visit(page.current); update({ tj: !cfg.tj }); }; // stays on the same page number
   const setTimes = (times) => update({ times: [...times].sort((a, b) => a[0] * 60 + a[1] - b[0] * 60 - b[1]) });
   const getReciter = (f) => { if (!queue.includes(f)) { setQueue((q) => [...q, f]); if (cfg.dlp?.[f] == null) update({ dlp: { ...cfg.dlp, [f]: 0 } }); } };
   const pauseReciter = (f) => { setQueue((q) => q.filter((x) => x !== f)); if (running.current === f) cancel.current = true; };
@@ -739,7 +743,7 @@ function App() {
       <Bar dark={cfg.theme === 'dark'} />
       {/* top bar on the page colour: index, search, share on the right; counter, bookmark, tafsir, settings on the left */}
       <View style={st.top}>
-        {[[['menu', () => { setIq(''); setModal('index'); }], ['search', () => setSq('')], ['share', sharePage], ...(masr ? [] : [['palette', () => { update({ tj: !cfg.tj }); if (!cfg.tj) setModal('tajweed'); }]])],
+        {[[['menu', () => { setIq(''); setModal('index'); }], ['search', () => setSq('')], ['share', sharePage], ...(masr ? [] : [['palette', () => { setTj(); if (!cfg.tj) setModal('tajweed'); }]])],
           [['counter', onDone], ['mark', () => setMarkAt(cfg.last != null && pageOf(cfg.last) === pg ? cfg.last : START[pg])], ['menu-book', () => setModal('tafsir')], ['settings', () => setModal('settings')]]].map((g, gi) => (
           <View key={gi} style={{ flexDirection: 'row-reverse' }}>
             {g.map(([id, on]) => (
@@ -886,7 +890,7 @@ function App() {
             <Text style={[st.title, { marginTop: 0 }]}>معاني ألوان التجويد</Text>
             {TAJWEED.map(([t, day, night]) => <View key={t} style={[st.field, { justifyContent: 'flex-start', gap: 10 }]}>
               <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: cfg.theme === 'dark' ? night : day }} /><Text style={st.rowTxt}>{t}</Text></View>)}
-            <Btn t={cfg.tj ? 'إيقاف التلوين' : 'تشغيل التلوين'} on={() => update({ tj: !cfg.tj })} style={st.btn2} />
+            <Btn t={cfg.tj ? 'إيقاف التلوين' : 'تشغيل التلوين'} on={setTj} style={st.btn2} />
             <Btn t="تم" on={() => setModal(null)} />
           </Pressable>
         </Pressable>
@@ -973,7 +977,7 @@ function App() {
             {cfg[offKey] ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ {cfg.tj ? 'مصحف التجويد' : 'المصحف'} كاملًا محمّل على جهازك</Text>
               : fdl == null ? <Btn t="تحميل المصحف كاملًا" on={downloadMushaf} />
                 : <Btn t={`جاري التحميل ${ar(Math.floor(fdl * 100))}٪ — إلغاء`} style={st.btn2} on={() => { fcancel.current = true; }} />}
-            <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>كل صفحة تفتحها تُحمَّل مرة واحدة وتبقى محفوظة على جهازك. هذا الزر يحمّل الصفحات كلها (نحو {cfg.tj ? '١٦٠' : '٢١٠'} ميجابايت) لتقرأ بدون إنترنت.</Text></>}
+            <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>كل صفحة تفتحها تُحمَّل مرة واحدة وتبقى محفوظة على جهازك. هذا الزر يحمّل الصفحات كلها (نحو {cfg.tj ? '١٦٠' : '٩٠'} ميجابايت) لتقرأ بدون إنترنت.</Text></>}
           </Card>
           <Card t="وردي">
             <Text style={st.sub}>خطة الختمة</Text>
@@ -1060,7 +1064,7 @@ function App() {
       {shot && <View key={shot} ref={shotRef} collapsable={false} testID="shot" pointerEvents="none"
         style={{ position: 'absolute', top: 0, left: -width * shotScale - 100, width: width * shotScale, height: winH * shotScale, backgroundColor: C.bg, paddingHorizontal: width * shotScale * 0.03, paddingVertical: winH * shotScale * 0.045 }}>
         <PageHead n={shot} />
-        <View style={{ flex: 1 }}>{masr ? <PicPage n={shot} cur={null} onDrawn={onShot} /> : <MushafLines n={shot} lines={Q.pages[shot - 1]} cur={null} shot onDrawn={onShot} />}</View>
+        <View style={{ flex: 1 }}>{masr ? <PicPage n={shot} cur={null} onDrawn={onShot} /> : <MushafLines n={shot} lines={flowLines(shot)} cur={null} shot onDrawn={onShot} />}</View>
         <Text allowFontScaling={false} style={[st.headTxt, { fontSize: 13 * shotScale, lineHeight: 22 * shotScale, textAlign: 'center', marginTop: 10 * shotScale }]}>{ar(shot)}</Text>
       </View>}
       {tut != null && <Tour step={tut} spots={spots} setStep={tourStep} onDone={endTour} />}

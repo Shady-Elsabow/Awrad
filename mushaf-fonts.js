@@ -1,5 +1,5 @@
-// The mushaf page fonts (KFGQPC "QCF V2", one font per page, ~208 MB in total) are not bundled: each page's font is
-// downloaded from the Quran.com CDN the first time the page is opened and kept on the device (documents/qcf2). The first time it
+// The mushaf page fonts (KFGQPC "QCF V1", the 1405H print, one font per page, ~90 MB in total) are not bundled: each page's font is
+// downloaded from the Quran.com CDN the first time the page is opened and kept on the device (documents/qcf1). The first time it
 // is shown its letters are made bolder (bold-font.js) and the bold file (p<n>b.ttf) takes its place.
 import * as Font from 'expo-font';
 import { Platform } from 'react-native';
@@ -7,11 +7,12 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { bolden } from './bold-font';
 
 // «تلوين التجويد»: the same pages in the colored QCF V4 Tajweed fonts (documents/qcf4); at night their built-in night colors.
-let set = 'qcf2', dark = false; // qcf2 | qcf4
-export const setFontSet = (tajweed, night) => { set = tajweed ? 'qcf4' : 'qcf2'; dark = tajweed && night; };
-const url = (n) => (set === 'qcf4' ? `https://verses.quran.foundation/fonts/quran/hafs/v4/colrv1/ttf/p${n}.ttf` : `https://static.qurancdn.com/fonts/quran/hafs/v2/ttf/p${n}.ttf`);
+let set = 'qcf1', dark = false; // qcf1 | qcf4
+export const setFontSet = (tajweed, night) => { set = tajweed ? 'qcf4' : 'qcf1'; dark = tajweed && night; };
+const url = (n) => (set === 'qcf4' ? `https://verses.quran.foundation/fonts/quran/hafs/v4/colrv1/ttf/p${n}.ttf` : `https://static.qurancdn.com/fonts/quran/hafs/v1/ttf/p${n}.ttf`);
 const dir = () => new Directory(Paths.document, set);
 const pending = {};
+if (Platform.OS !== 'web') try { const old = new Directory(Paths.document, 'qcf2'); if (old.exists) old.delete(); } catch (e) { console.warn(e); } // the fonts of the print used before
 export const fontName = (n) => set + (dark ? 'd' : '') + 'p' + n;
 const night = (b) => { // the font's palette 0 (day colors) takes palette 1's (night colors): CPAL colorRecordIndices[0] = [1]
   const v = new DataView(b.buffer, b.byteOffset);
@@ -35,7 +36,8 @@ export function loadPageFont(n) {
   if (fontReady(n)) return Promise.resolve();
   const key = fontName(n);
   return (pending[key] ||= (async () => {
-    const edit = set === 'qcf2' ? bolden : dark && night;
+    // the letters of pages 1-2 are smaller in their fonts and drawn larger
+    const edit = set === 'qcf1' ? (b) => bolden(b, n < 3 ? 0.6 : 1) : dark && night;
     let src = Platform.OS === 'web' ? url(n) : (await fetchFont(n)).uri;
     if (edit && Platform.OS === 'web') src = URL.createObjectURL(new Blob([edit(new Uint8Array(await (await fetch(src)).arrayBuffer()))]));
     else if (edit === night) { const f = new File(dir(), `p${n}d.ttf`); if (!f.exists) await f.write(night(await new File(src).bytes())); src = f.uri; }
