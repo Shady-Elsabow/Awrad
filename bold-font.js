@@ -31,35 +31,46 @@ const grow = ({ X, Y }, side, s) => { // each point moves s along the bisector o
   return { X: nx, Y: ny };
 };
 
-export function bolden(b, k = 1) { // Uint8Array -> Uint8Array; k: how much of the 1/32 em
+// The colored Tajweed font made to stand where the plain one does: x[i] is the width, in percent, of the glyph of U+FC41 + i and of its
+// color layers (its fraction: blank to add on the right, in em). Returns the factor of each glyph, and in thin the small frames around some marks (color 14), which stay as they are.
+const factors = (v, T, x) => {
+  const F = { thin: {} }, u = (o) => v.getUint16(o), s = T.cmap.o + v.getUint32(T.cmap.o + 8), z = u(s + 6), C = T.COLR.o, B = C + v.getUint32(C + 4), L = C + v.getUint32(C + 8);
+  for (let i = 0; i < z; i += 2) for (let c = u(s + 16 + z + i), r = s + 16 + 3 * z + i; c <= u(s + 14 + i); c++) if (x[c - 0xfc41]) F[((u(r) ? u(r + u(r) + 2 * (c - u(s + 16 + z + i))) : c) + u(s + 16 + 2 * z + i)) & 65535] = x[c - 0xfc41];
+  for (let i = B; i < B + 6 * u(C + 2); i += 6) if (F[u(i)]) for (let j = 0; j < u(i + 4); j++) { const l = L + 4 * (u(i + 2) + j); F[u(l)] = F[u(i)]; if (u(l + 2) === 14) F.thin[u(l)] = 1; }
+  return F;
+};
+
+// k: how much of the 1/32 em; for a Tajweed font also x (see factors) and em, its new units per em.
+export function bolden(b, k = 1, x, em) { // Uint8Array -> Uint8Array
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength), T = {}, count = v.getUint16(4);
   for (let i = 0; i < count; i++) { const r = 12 + 16 * i; T[String.fromCharCode(...b.subarray(r, r + 4))] = { r, o: v.getUint32(r + 8), n: v.getUint32(r + 12) }; }
-  const G = T.glyf.o, long = v.getInt16(T.head.o + 50), glyphs = v.getUint16(T.maxp.o + 4), metrics = v.getUint16(T.hhea.o + 34), s = (k * v.getUint16(T.head.o + 18)) / 64, m = Math.ceil(s);
+  const G = T.glyf.o, long = v.getInt16(T.head.o + 50), glyphs = v.getUint16(T.maxp.o + 4), metrics = v.getUint16(T.hhea.o + 34), s = (k * (em || v.getUint16(T.head.o + 18))) / 64, m = Math.ceil(s);
   const loc = (i) => (long ? v.getUint32(T.loca.o + 4 * i) : 2 * v.getUint16(T.loca.o + 2 * i)), loca = new Uint8Array(4 * (glyphs + 1)), lv = new DataView(loca.buffer);
   const out = new Uint8Array(T.glyf.n * 2 + 1024), w = new DataView(out.buffer), side = b.slice(T.hmtx.o, T.hmtx.o + T.hmtx.n), sv = new DataView(side.buffer);
+  const F = x ? factors(v, T, x) : {};
   let p = 0;
   for (let g = 0; g < glyphs; g++) {
-    lv.setUint32(4 * g, p);
+    lv.setUint32(4 * g, p); const f1 = F[g] ? Math.floor(F[g]) / 100 : 1; if (F[g]) sv.setUint16(4 * g, Math.round(sv.getUint16(4 * g) * f1 + (F[g] % 1) * em));
     let o = G + loc(g); const stop = G + loc(g + 1); if (o === stop) continue;
     const nc = v.getInt16(o);
     if (nc < 0) { out.set(b.subarray(o, stop), p); p += (stop - o + 3) & ~3; continue; } // made of other glyphs
     const ends = Array.from({ length: nc }, (_, i) => v.getUint16(o + 10 + 2 * i)), n = nc ? ends[nc - 1] + 1 : 0, flags = [], XY = [[], []];
-    [-m, -m, m, m].forEach((e, i) => w.setInt16(p + 2 + 2 * i, v.getInt16(o + 2 + 2 * i) + e)); w.setInt16(p, nc);
-    const lsb = g < metrics ? 4 * g + 2 : 4 * metrics + 2 * (g - metrics); sv.setInt16(lsb, sv.getInt16(lsb) - m); // the box grew: same place
+    [-m, -m, m, m].forEach((e, i) => w.setInt16(p + 2 + 2 * i, Math.round(v.getInt16(o + 2 + 2 * i) * (i % 2 ? 1 : f1)) + e)); w.setInt16(p, nc);
+    const lsb = g < metrics ? 4 * g + 2 : 4 * metrics + 2 * (g - metrics); sv.setInt16(lsb, Math.round(sv.getInt16(lsb) * f1) - m); // the box grew: same place
     ends.forEach((e, i) => w.setUint16(p + 10 + 2 * i, e)); p += 10 + 2 * nc; w.setUint16(p, 0); p += 2; // no hinting code
     o += 10 + 2 * nc; o += 2 + v.getUint16(o);
     while (flags.length < n) { const f = b[o++]; flags.push(f); if (f & 8) for (let r = b[o++]; r; r--) flags.push(f); }
-    XY.forEach((A, k) => { let z = 0; for (const f of flags) { if (f & (2 << k)) z += f & (16 << k) ? b[o++] : -b[o++]; else if (!(f & (16 << k))) { z += v.getInt16(o); o += 2; } A.push(z); } });
+    XY.forEach((A, k) => { let z = 0; for (const f of flags) { if (f & (2 << k)) z += f & (16 << k) ? b[o++] : -b[o++]; else if (!(f & (16 << k))) { z += v.getInt16(o); o += 2; } A.push(k ? z : Math.round(z * f1)); } });
     const cs = ends.map((e, i) => { const a = i ? ends[i - 1] + 1 : 0; const X = XY[0].slice(a, e + 1), Y = XY[1].slice(a, e + 1); return { X, Y, box: [Math.min(...Y), Math.max(...Y), Math.min(...X), Math.max(...X)] }; });
-    const N = cs.map((c) => (c.X.length > 2 ? grow(c, outward(c, cs), s) : c)), D = ['X', 'Y'].map((k) => { let z = 0; return N.flatMap((c) => c[k]).map((q) => { const e = q - z; z = q; return e; }); });
+    const N = cs.map((c) => (c.X.length > 2 && !F.thin?.[g] ? grow(c, outward(c, cs), s) : c)), D = ['X', 'Y'].map((k) => { let z = 0; return N.flatMap((c) => c[k]).map((q) => { const e = q - z; z = q; return e; }); });
     flags.forEach((f, i) => { let h = f & 0x41; D.forEach((A, k) => { const e = A[i]; if (!e) h |= 16 << k; else if (e > -256 && e < 256) h |= (2 << k) | (e > 0 ? 16 << k : 0); }); out[p++] = h; });
     D.forEach((A) => { for (const e of A) if (e > -256 && e < 256) { if (e) out[p++] = Math.abs(e); } else { w.setInt16(p, e); p += 2; } });
     p = (p + 3) & ~3;
   }
   lv.setUint32(4 * glyphs, p);
-  const N = { glyf: out.subarray(0, p), loca, hmtx: side }, all = Object.entries(T).map(([k, t]) => [t.r, N[k] || b.slice(t.o, t.o + t.n), k]); // the file again, table by table
+  const N = { glyf: out.subarray(0, p), loca, hmtx: side, ...(x && { GPOS: new Uint8Array([0, 1, 0, 0, 0, 10, 0, 12, 0, 14, 0, 0, 0, 0, 0, 0]) }) }, all = Object.entries(T).map(([k, t]) => [t.r, N[k] || b.slice(t.o, t.o + t.n), k]); // the file again, table by table
   const file = new Uint8Array(all.reduce((a, [, d]) => a + ((d.length + 3) & ~3), 12 + 16 * count)), fv = new DataView(file.buffer); file.set(b.subarray(0, 12 + 16 * count));
   let z = 12 + 16 * count;
-  for (const [r, d, k] of all) { file.set(d, z); fv.setUint32(r + 8, z); fv.setUint32(r + 12, d.length); if (k === 'head') fv.setInt16(z + 50, 1); z += (d.length + 3) & ~3; }
+  for (const [r, d, k] of all) { file.set(d, z); fv.setUint32(r + 8, z); fv.setUint32(r + 12, d.length); if (k === 'head') { fv.setInt16(z + 50, 1); if (em) fv.setUint16(z + 18, em); } if (k === 'hhea' && em) { fv.setInt16(z + 4, 1.24 * em); fv.setInt16(z + 6, -0.67 * em); } z += (d.length + 3) & ~3; }
   return file;
 }

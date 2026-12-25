@@ -1,4 +1,4 @@
-import { Component, Fragment, memo, useEffect, useRef, useState } from 'react';
+import { Component, memo, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Image, Platform, ImageBackground, Animated, FlatList, Keyboard, Modal, Pressable, ScrollView, PixelRatio, Share, StatusBar, Switch, Linking, Text as RNText, TextInput as RNTextInput, Vibration, View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useFonts, AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -104,8 +104,7 @@ const SurahName = ({ s, h }) => { // h: the height of the line it takes in the p
     </ImageBackground>
   );
 };
-const spaces = (l) => l.reduce((a, [, t], j) => a + (j ? 1 : 0) + t.split(' ').length - 1, 0); // gaps between the words of a Tajweed line
-// The ayah sign of the plain page, in the place of the font's own (w em wide): its shape (the QCF V2 sign without its number,
+// The ayah sign, in the place of the font's own (w em wide): its shape (the QCF V2 sign without its number,
 // scripts/ayah-sign.py) in green, the number in black. SIGN em wide, 1.15 em tall (smaller on pages 1-2, where its place is narrow); an inline view sits on the line.
 const SIGN = 0.926, SIGN_PIC = require('./assets/ayah-sign.png');
 const Sign = ({ a, w, fs, f = fs * Math.min(1, (0.85 * w) / SIGN), d = a > 99 ? 0.5 : a > 9 ? 0.66 : 0.8 }) => ( // d: the number's size; its digits drawn close together
@@ -119,7 +118,7 @@ const Sign = ({ a, w, fs, f = fs * Math.min(1, (0.85 * w) / SIGN), d = a > 99 ? 
   </View>);
 function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { // shot: drawn for the shared picture
   const name = fontName(n), tj = name.startsWith('qcf4'), lines = (tj ? Q.v4 : Q.v1)[n - 1];
-  const fonts = [...new Set([n, ...lines.flatMap((l) => (Array.isArray(l) ? l.map((x) => (tj && x[2]) || n) : []))])]; // a few Tajweed pages take words from the font of the page beside
+  const fonts = [...new Set([n, ...lines.flatMap((l) => (Array.isArray(l) ? l.map((x) => (tj && x[3]) || n) : []))])]; // a few Tajweed pages take words from the font of the page beside
   const [box, setBox] = useState(null);
   const [ready, setReady] = useState(fonts.every(fontReady));
   const [failed, setFailed] = useState(false);
@@ -131,15 +130,9 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
     return () => { live = false; clearTimeout(t); };
   }, [round]);
   const first = n <= 2; // pages 1-2: short centered lines
-  const w1 = Q.w1[n - 1], widths = tj ? Q.w4[n - 1] : w1, avail = box ? box.w * 0.99 : 0;
-  const fs = box ? Math.min(avail / Math.max(median(widths), tj && !first ? 16 : 0), box.h / 15 / (first && !tj ? 1.25 : 1.6)) : 0; // lines fill the width; a rare longer line shrinks a little. 16: a full line of the Tajweed print, so its letters are no larger on pages of short lines
-  // The Tajweed letters come from another print, so on these lines they are up to a third too wide or too narrow. fit: [size, sx, gap]
-  // of a line: letters drawn sx times as wide (0.85 to 1.15), then the size and the gaps between words (em) do the rest.
-  const fit = (i) => {
-    const W = widths[i], s = spaces(lines[i]), T = avail / fs, short = first || w1[i] < 0.9 * median(w1); // short: in the middle, as printed
-    const sx = !tj || short ? 1 : W > T ? Math.max(0.85, T / W) : Math.min(1.15, Math.max(1, T / (W + 0.15 * s))), size = Math.min(fs, avail / W / sx);
-    return [size, sx, short || !tj ? 0 : (avail / size / sx - W) / s];
-  };
+  const widths = Q.w1[n - 1], avail = box ? box.w * 0.99 : 0;
+  const fs = box ? Math.min(avail / median(widths), box.h / 15 / (first ? 1.25 : 1.6)) : 0; // lines fill the width; a rare longer line shrinks a little.
+  const size = (i) => Math.min(fs, avail / widths[i]);
   useEffect(() => { if (ready && fs > 0) onDrawn?.(); }, [ready, fs > 0]);
   return (
     <View style={{ flex: 1, justifyContent: first && ready ? 'center' : 'space-between' }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
@@ -149,11 +142,9 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
       {ready && fs > 0 && lines.map((l, i) => {
         if (l === 'b') return <Text key={i} allowFontScaling={false} numberOfLines={1} style={[st.qline, { fontSize: fs * 0.85, fontWeight: 'bold', textAlign: 'center' }]}>{BASMALA}</Text>;
         if (typeof l === 'string') return <SurahName key={i} s={+l.slice(1)} h={fs * 1.6} />;
-        const [size, sx, gap] = fit(i), c = Math.ceil(gap / 0.1), side = 0.28 * fs + Math.max(0, (box.w / sx - box.w) / 2); // c: a gap is several small spaces: a big one is taller than the letters and pushes them out of the line
-        const space = gap > 0.01 && <Text style={{ fontFamily: F, fontSize: (size * gap) / 0.292 / c }}>{'\u00A0'.repeat(c)}</Text>; // Amiri's space: 0.292 em, the same on every phone
         return (
-          <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: size, lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingVertical: fs * 0.55, marginVertical: (first ? fs * 0.3 : 0) - fs * 0.55, marginHorizontal: -side, maxWidth: box.w + 2 * side, zIndex: lines.length - i, transform: [{ scaleX: sx }] }}>{/* the box is larger than the line, which stays where it is: a mark or letter past the edge of its box is cut off (the tallest is 1.63 em). zIndex: a tap where two boxes overlap goes to the upper line, whose letters are there */}
-            {l.map(([k, t, w], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={[k === cur && st.hl, tj && w && { fontFamily: fontName(w) }]}>{tj ? t.split(' ').map((x, y) => <Fragment key={y}>{(j > 0 || y > 0) && space}{x}</Fragment>) : [t, w && <Sign key="m" a={ALL[k].a} w={w} fs={size} />]}</Text>)}
+          <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: size(i), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingVertical: fs * 0.55, marginVertical: (first ? fs * 0.3 : 0) - fs * 0.55, marginHorizontal: -0.42 * fs, maxWidth: box.w + 0.84 * fs, zIndex: lines.length - i }}>{/* the box is larger than the line, which stays where it is: a mark or letter past the edge of its box is cut off (the tallest is 1.63 em). zIndex: a tap where two boxes overlap goes to the upper line, whose letters are there */}
+            {l.map(([k, t, w, p], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={[k === cur && st.hl, tj && p && { fontFamily: fontName(p) }]}>{t}{!!w && <Sign a={ALL[k].a} w={w} fs={size(i)} />}</Text>)}
           </Text>
         );
       })}
