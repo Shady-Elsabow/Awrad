@@ -1,5 +1,5 @@
 # Downloads the 15-line layout with QCF V2 glyph codes (mushaf=1) from api.quran.com, one file per page,
-# and the 604 V2 page fonts (only needed locally by measure-lines.js; the app downloads them on demand).
+# and the 604 V2 page fonts (only needed locally, by ayah-sign.py).
 import json, os, subprocess, time
 for p in range(1, 605):
     f = f'data-raw/v2/{p}.json'
