@@ -154,7 +154,8 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
         if (typeof l === 'string') return <SurahName key={i} s={+l.slice(1)} h={fs * 1.6} />;
         return (
           <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: size(i), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingVertical: fs * 0.25, marginVertical: (first ? fs * 0.3 : 0) - fs * 0.25 }}>{/* padding: Android clips tall marks at the view edge */}
-            {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{((j ? ' ' : '') + t).split(' ').flatMap((w, x, a) => { const g = !tj && ends(i, j) && x === a.length - 1 ? <Sign key="m" a={ALL[k].a} fs={size(i)} /> : w; return x ? [<Text key={x} style={{ fontFamily: F, fontSize: (size(i) * (sgap(i, j, j ? x - 1 : x) === false ? gap(i) : sgap(i, j, j ? x - 1 : x))) / 0.292 }}> </Text>, g] : [g]; })}</Text>)}
+            {l.map(([k, t], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{((j ? ' ' : '') + t).split(' ').flatMap((w, x, a) => { const g = !tj && ends(i, j) && x === a.length - 1 ? <Sign key="m" a={ALL[k].a} fs={size(i)} /> : w; if (!x) return [g]; const sg = sgap(i, j, j ? x - 1 : x), em = sg === false ? gap(i) : sg, c = em > 0.19 ? Math.ceil(em / 0.1) : 1; // a wide gap is many small spaces: one big space is taller than the letters and pushes them out of the line
+              return [<Text key={x} style={{ fontFamily: F, fontSize: (size(i) * em) / 0.292 / c }}>{'\u00A0'.repeat(c)}</Text>, g]; })}</Text>)}
           </Text>
         );
       })}
