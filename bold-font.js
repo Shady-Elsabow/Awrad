@@ -40,8 +40,8 @@ const factors = (v, T, x) => {
   return F;
 };
 
-// k: how much of the 1/32 em; for a Tajweed font also x (see factors) and em, its new units per em.
-export function bolden(b, k = 1, x, em) { // Uint8Array -> Uint8Array
+// k: how much of the 1/32 em; h: how many times taller the letters become; for a Tajweed font also x (see factors) and em, its new units per em.
+export function bolden(b, k = 1, h = 1, x, em) { // Uint8Array -> Uint8Array
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength), T = {}, count = v.getUint16(4);
   for (let i = 0; i < count; i++) { const r = 12 + 16 * i; T[String.fromCharCode(...b.subarray(r, r + 4))] = { r, o: v.getUint32(r + 8), n: v.getUint32(r + 12) }; }
   const G = T.glyf.o, long = v.getInt16(T.head.o + 50), glyphs = v.getUint16(T.maxp.o + 4), metrics = v.getUint16(T.hhea.o + 34), s = (k * (em || v.getUint16(T.head.o + 18))) / 64, m = Math.ceil(s);
@@ -55,12 +55,12 @@ export function bolden(b, k = 1, x, em) { // Uint8Array -> Uint8Array
     const nc = v.getInt16(o);
     if (nc < 0) { out.set(b.subarray(o, stop), p); p += (stop - o + 3) & ~3; continue; } // made of other glyphs
     const ends = Array.from({ length: nc }, (_, i) => v.getUint16(o + 10 + 2 * i)), n = nc ? ends[nc - 1] + 1 : 0, flags = [], XY = [[], []];
-    [-m, -m, m, m].forEach((e, i) => w.setInt16(p + 2 + 2 * i, Math.round(v.getInt16(o + 2 + 2 * i) * (i % 2 ? 1 : f1)) + e)); w.setInt16(p, nc);
+    [-m, -m, m, m].forEach((e, i) => w.setInt16(p + 2 + 2 * i, Math.round(v.getInt16(o + 2 + 2 * i) * (i % 2 ? h : f1)) + e)); w.setInt16(p, nc);
     const lsb = g < metrics ? 4 * g + 2 : 4 * metrics + 2 * (g - metrics); sv.setInt16(lsb, Math.round(sv.getInt16(lsb) * f1) - m); // the box grew: same place
     ends.forEach((e, i) => w.setUint16(p + 10 + 2 * i, e)); p += 10 + 2 * nc; w.setUint16(p, 0); p += 2; // no hinting code
     o += 10 + 2 * nc; o += 2 + v.getUint16(o);
     while (flags.length < n) { const f = b[o++]; flags.push(f); if (f & 8) for (let r = b[o++]; r; r--) flags.push(f); }
-    XY.forEach((A, k) => { let z = 0; for (const f of flags) { if (f & (2 << k)) z += f & (16 << k) ? b[o++] : -b[o++]; else if (!(f & (16 << k))) { z += v.getInt16(o); o += 2; } A.push(k ? z : Math.round(z * f1)); } });
+    XY.forEach((A, k) => { let z = 0; for (const f of flags) { if (f & (2 << k)) z += f & (16 << k) ? b[o++] : -b[o++]; else if (!(f & (16 << k))) { z += v.getInt16(o); o += 2; } A.push(Math.round(z * (k ? h : f1))); } });
     const cs = ends.map((e, i) => { const a = i ? ends[i - 1] + 1 : 0; const X = XY[0].slice(a, e + 1), Y = XY[1].slice(a, e + 1); return { X, Y, box: [Math.min(...Y), Math.max(...Y), Math.min(...X), Math.max(...X)] }; });
     const N = cs.map((c) => (c.X.length > 2 && !F.thin?.[g] ? grow(c, outward(c, cs), s) : c)), D = ['X', 'Y'].map((k) => { let z = 0; return N.flatMap((c) => c[k]).map((q) => { const e = q - z; z = q; return e; }); });
     flags.forEach((f, i) => { let h = f & 0x41; D.forEach((A, k) => { const e = A[i]; if (!e) h |= 16 << k; else if (e > -256 && e < 256) h |= (2 << k) | (e > 0 ? 16 << k : 0); }); out[p++] = h; });
