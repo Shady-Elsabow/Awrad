@@ -7,7 +7,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { bolden } from './bold-font';
 import Q from './quran.json';
 
-// «تلوين التجويد»: the same pages, word for word in the same places, in the colored QCF V4 Tajweed fonts (documents/qcf4); at night their built-in night colors (p<n>bd.ttf).
+// «تلوين التجويد»: the same pages, word for word in the same places, in the colored QCF V4 Tajweed fonts (documents/qcf4); at night in lighter colors (p<n>td.ttf).
 let set = 'qcf1', dark = false; // qcf1 | qcf4
 export const setFontSet = (tajweed, night) => { set = tajweed ? 'qcf4' : 'qcf1'; dark = tajweed && night; };
 const url = (n) => (set === 'qcf4' ? `https://verses.quran.foundation/fonts/quran/hafs/v4/colrv1/ttf/p${n}.ttf` : `https://static.qurancdn.com/fonts/quran/hafs/v1/ttf/p${n}.ttf`);
@@ -15,13 +15,13 @@ const dir = () => new Directory(Paths.document, set);
 const pending = {};
 if (Platform.OS !== 'web') try { const old = new Directory(Paths.document, 'qcf2'); if (old.exists) old.delete(); } catch (e) { console.warn(e); } // the fonts of the print used before
 export const fontName = (n) => set + (dark ? 'd' : '') + 'p' + n;
-// The key of the Tajweed colors: [rule, day color: the printed Tajweed mushaf's (Dar al-Maarifa), night color: the fonts' own, its places in the fonts' palettes]
-export const TAJWEED = [['مد لازم ٦ حركات', '#B0026B', '#E30000', 3], ['مد واجب ٤ أو ٥ حركات', '#EC018E', '#FF5E8E', 9], ['مد جائز ٢ أو ٤ أو ٦ حركات', '#FA7F1F', '#FF8E3B', 4],
-  ['مد طبيعي حركتان', '#FDB614', '#FFC1E0', 5], ['غنة وإخفاء', '#03A74C', '#26B55D', 6], ['تفخيم', '#03709B', '#3C84D5', 7], ['قلقلة', '#04AEEE', '#00DEFF', 8], ['إدغام وما لا يُلفظ', '#9F9EA4', '#999999', 1, 2, 15]];
-const paint = (b, night) => { // the first palette takes the day or night colors (palettes 0 and 1; day: those above), with black (0) and the small frames (14) in the color of the app's text
-  const v = new DataView(b.buffer, b.byteOffset), T = Array.from({ length: v.getUint16(4) }, (_, i) => 12 + 16 * i).find((r) => v.getUint32(r) === 0x4350414c), o = v.getUint32(T + 8), first = v.getUint16(o + (night ? 14 : 12));
+// The key of the Tajweed colors: [rule, day color: the printed Tajweed mushaf's (Dar al-Maarifa), night color: the same, lighter; its places in the fonts' palettes]
+export const TAJWEED = [['مد لازم ٦ حركات', '#B0026B', '#D93A95', 3], ['مد واجب ٤ أو ٥ حركات', '#EC018E', '#FF85CC', 9], ['مد جائز ٢ أو ٤ أو ٦ حركات', '#FA7F1F', '#FF9340', 4],
+  ['مد طبيعي حركتان', '#FDB614', '#FFC83D', 5], ['غنة وإخفاء', '#03A74C', '#2FC46F', 6], ['تفخيم', '#03709B', '#3E93C9', 7], ['قلقلة', '#04AEEE', '#4FD2FF', 8], ['إدغام وما لا يُلفظ', '#9F9EA4', '#8F8E95', 1, 2, 15]];
+const paint = (b, night) => { // the first palette takes the day or night colors above, with black (0) and the small frames (14) in the color of the app's text
+  const v = new DataView(b.buffer, b.byteOffset), T = Array.from({ length: v.getUint16(4) }, (_, i) => 12 + 16 * i).find((r) => v.getUint32(r) === 0x4350414c), o = v.getUint32(T + 8), first = v.getUint16(o + 12);
   const set = (i, c) => b.set([5, 3, 1].map((k) => parseInt(c.slice(k, k + 2), 16)), o + v.getUint32(o + 8) + 4 * (first + i)); // blue, green, red
-  v.setUint16(o + 12, first); for (const i of [0, 14]) set(i, night ? '#E0E0E0' : '#212427'); if (!night) for (const [, day, , ...at] of TAJWEED) for (const i of at) set(i, day);
+  for (const i of [0, 14]) set(i, night ? '#E0E0E0' : '#212427'); for (const [, day, dark, ...at] of TAJWEED) for (const i of at) set(i, night ? dark : day);
   return b;
 };
 export const fontReady = (n) => Font.isLoaded(fontName(n));
@@ -48,7 +48,7 @@ export function loadPageFont(n) {
     if (Platform.OS === 'web') { const b = bold(new Uint8Array(await (await fetch(url(n))).arrayBuffer())); src = URL.createObjectURL(new Blob([nt ? paint(b, true) : b])); } else {
       const raw = await fetchFont(n); let f = raw;
       if (!raw.uri.endsWith(end)) { const b = await raw.bytes(); f = await save(`p${n}${end}`, raw.uri.endsWith('b.ttf') ? paint(b) : bold(b)); raw.delete(); }
-      if (nt) { const c = new File(d, `p${n}bd.ttf`); f = c.exists ? c : await save(`p${n}bd.ttf`, paint(await f.bytes(), true)); }
+      if (nt) { const c = new File(d, `p${n}td.ttf`), old = new File(d, `p${n}bd.ttf`); if (old.exists) old.delete(); f = c.exists ? c : await save(`p${n}td.ttf`, paint(await f.bytes(), true)); }
       src = f.uri;
     }
     await Font.loadAsync({ [key]: src });
