@@ -130,7 +130,7 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
   }, [round]);
   const first = n <= 2; // pages 1-2: short centered lines
   const widths = Q.w1[n - 1], avail = box ? box.w * 0.99 : 0;
-  const fs = box ? Math.min(avail / median(widths), box.h / 15 / (first ? 1.25 : 1.6)) : 0; // lines fill the width; a rare longer line shrinks a little.
+  const fs = box ? Math.min(avail / median(widths), box.h / 15 / (first ? 1.25 : 1.9)) : 0; // lines 1.9 em apart, as on the page chosen for the style, which leaves margins on most phones; a rare longer line shrinks a little.
   const size = (i) => Math.min(fs, avail / widths[i]);
   useEffect(() => { if (ready && fs > 0) onDrawn?.(); }, [ready, fs > 0]);
   return (
