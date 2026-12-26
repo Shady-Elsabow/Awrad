@@ -64,11 +64,12 @@ const FRAME = { light: require('./assets/surah-frame-light.png'), dark: require(
 const HEAD = { light: require('./assets/page-head-light.png'), dark: require('./assets/page-head-dark.png') };
 const ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر'];
 const juzName = (n) => (n === 20 ? 'العشرون' : n === 30 ? 'الثلاثون' : (n % 10 === 1 && n > 1 ? 'الحادي' : ORD[(n - 1) % 10]) + (n > 20 ? ' والعشرون' : n > 10 ? ' عشر' : ''));
+const whole = (x) => x.replace(/ /g, '\u00a0') + '\u00a0'; // Android may give a text a hair less room than it needs and drop its last word: no place to break, and a blank at the end to lose
 // The page header, as in the printed mushaf: juz and hizb (with the quarter the page starts in) on the right, the surah on the left.
 const PageHead = ({ n }) => {
   const [w, setW] = useState(0);
   const a = ALL[START[n - 1]], q = Q.qs.filter((k) => k <= START[n - 1]).length, H = w / 10, part = ['', 'ربع', 'نصف', 'ثلاثة أرباع'][(q - 1) % 4];
-  const t = (x) => <Text allowFontScaling={false} style={{ fontFamily: F, fontSize: H * 0.31, lineHeight: H * 0.51, color: C.title, textAlign: 'center', transform: [{ translateY: -H * 0.09 }] }}>{x}</Text>; // Amiri sits low in its line
+  const t = (x) => <Text allowFontScaling={false} style={{ fontFamily: F, fontSize: H * 0.31, lineHeight: H * 0.51, color: C.title, textAlign: 'center', transform: [{ translateY: -H * 0.09 }] }}>{whole(x)}</Text>; // Amiri sits low in its line
   return (
     <ImageBackground source={C === THEMES.dark ? HEAD.dark : HEAD.light} resizeMode="stretch" imageStyle={{ width: '100%' }} onLayout={(e) => setW(e.nativeEvent.layout.width)}
       style={{ alignSelf: 'center', width: '96%', height: H || 1, marginBottom: H * 0.44 }}>{/* no padding here: Android sizes the picture to the padded width */}
@@ -140,7 +141,7 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
         if (l === 'b') return <Text key={i} allowFontScaling={false} numberOfLines={1} style={[st.qline, { fontSize: fs * 0.85, fontWeight: 'bold', textAlign: 'center' }]}>{BASMALA}</Text>;
         if (typeof l === 'string') return <SurahName key={i} s={+l.slice(1)} h={fs * 1.6} />;
         return (
-          <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: size(i), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingVertical: fs * 0.55, marginVertical: (first ? fs * 0.3 : 0) - fs * 0.55, marginHorizontal: -0.42 * fs, maxWidth: box.w + 0.84 * fs, zIndex: lines.length - i }}>{/* the box is larger than the line, which stays where it is: a mark or letter past the edge of its box is cut off (the tallest is 1.63 em). zIndex: a tap where two boxes overlap goes to the upper line, whose letters are there */}
+          <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: size(i), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingVertical: fs * 0.55, marginVertical: (first ? fs * 0.3 : 0) - fs * 0.55, marginHorizontal: -0.42 * fs, maxWidth: box.w + 0.84 * fs, zIndex: lines.length - i }}>{/* the box is larger than the line, which stays where it is: a mark or letter past the edge of its box is cut off (the tallest is 2.9 em). zIndex: a tap where two boxes overlap goes to the upper line, whose letters are there */}
             {l.map(([k, t, w, p], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={[k === cur && st.hl, tj && p && { fontFamily: fontName(p) }]}>{t}{!!w && <Sign a={ALL[k].a} w={w} fs={size(i)} />}</Text>)}
           </Text>
         );
@@ -814,7 +815,7 @@ function App() {
           {itab === 'j' && <FlatList data={Q.qs} keyExtractor={(k) => String(k)} contentContainerStyle={{ padding: 12, paddingBottom: 40 }}
             renderItem={({ item: k, index: i }) => (<View>
               {i % 8 === 0 && <View style={st.juzBar}><Text style={st.juzTxt}>الجزء {juzName(i / 8 + 1)}</Text></View>}
-              {i % 4 === 0 && <View style={st.hizbRow}><Text style={st.hizbTxt}>الحزب {ar(i / 4 + 1)}</Text><View style={st.hizbLine} /></View>}
+              {i % 4 === 0 && <View style={st.hizbRow}><Text style={st.hizbTxt}>{whole(`الحزب ${ar(i / 4 + 1)}`)}</Text><View style={st.hizbLine} /></View>}
               <Pressable onPress={() => { update({ last: k }); go(pageOf(k) + 1); }} style={st.qCard}>
                 <MaterialCommunityIcons name={['circle-outline', 'circle-slice-2', 'circle-slice-4', 'circle-slice-6'][i % 4]} size={30} color={C.accent} />
                 <View style={{ flex: 1 }}>
