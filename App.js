@@ -7,7 +7,7 @@ import { captureRef } from 'react-native-view-shot';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Q from './quran.json';
-import { fontName, fontReady, loadPageFont, downloadAllFonts, setFontSet } from './mushaf-fonts';
+import { fontName, fontReady, loadPageFont, downloadAllFonts, setFontSet, TAJWEED } from './mushaf-fonts';
 import { readCache, writeCache } from './cache';
 import { setReminders, DEFAULT_TIMES } from './reminders';
 import RECITERS from './reciters.json'; // from everyayah.com/data/recitations.js. Translation/dubbed recordings are parked in reciters-translations.json (removed for now, Dec 2026).
@@ -32,9 +32,6 @@ const pageOf = (k) => (masr ? MASR.PAGE[k] : ALL[k].page); // page index where a
 const applyEdition = (e) => { masr = e === 'masr'; START = masr ? MASR.START : START_MD; };
 const FIRST = Q.surahs.map((_, i) => indexOf(i + 1, 1)); // first ayah of each surah
 // The phone's own time picker (on the web, where it does not exist: a prompt), then done([hour, minute]).
-// The key of the colored Tajweed fonts (Quran.com's, for QCF V4): [rule, day color, night color] — the fonts' palettes 0 and 1
-const TAJWEED = [['مد لازم ٦ حركات', '#B50000', '#E30000'], ['مد واجب ٤ أو ٥ حركات', '#F40000', '#FF5E8E'], ['مد جائز ٢ أو ٤ أو ٦ حركات', '#FF7B00', '#FF8E3B'],
-  ['مد طبيعي حركتان', '#CE9E00', '#FFC1E0'], ['غنة وإخفاء', '#09B000', '#26B55D'], ['تفخيم', '#3F48E6', '#3C84D5'], ['قلقلة', '#2FADFF', '#00DEFF'], ['ما لا يُلفظ', '#A5A5A5', '#999999']];
 const MARKS = { read: 'قراءة', hifz: 'حفظ', note: 'ملاحظة' }; // bookmark kinds
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const DEFAULT = { theme: 'light', times: DEFAULT_TIMES, tafsir: 16, reminders: true, goal: 2, streak: 0, read: {}, rate: 1, audio: false, mode: 'normal', reciter: 'Husary_64kbps', downloaded: {} };
