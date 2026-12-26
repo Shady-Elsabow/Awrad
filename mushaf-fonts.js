@@ -1,19 +1,19 @@
 // The mushaf page fonts (KFGQPC "QCF V1", the 1405H print, one font per page, ~90 MB in total) are not bundled: each page's font is
-// downloaded from the Quran.com CDN the first time the page is opened and kept on the device (documents/qcf1). The first time it
-// is shown its letters are made bolder (bold-font.js) and the bold file (p<n>b.ttf) takes its place.
+// downloaded from the Quran.com CDN the first time the page is opened and kept on the device (documents/qcf1tall). The first time it
+// is shown its letters are made taller and a little bolder (bold-font.js) and the bold file (p<n>b.ttf) takes its place.
 import * as Font from 'expo-font';
 import { Platform } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import { bolden } from './bold-font';
 import Q from './quran.json';
 
-// «تلوين التجويد»: the same pages, word for word in the same places, in the colored QCF V4 Tajweed fonts (documents/qcf4); at night in lighter colors (p<n>td.ttf).
+// «تلوين التجويد»: the same pages, word for word in the same places, in the colored QCF V4 Tajweed fonts (documents/qcf4tall); at night in lighter colors (p<n>bd.ttf).
 let set = 'qcf1', dark = false; // qcf1 | qcf4
 export const setFontSet = (tajweed, night) => { set = tajweed ? 'qcf4' : 'qcf1'; dark = tajweed && night; };
 const url = (n) => (set === 'qcf4' ? `https://verses.quran.foundation/fonts/quran/hafs/v4/colrv1/ttf/p${n}.ttf` : `https://static.qurancdn.com/fonts/quran/hafs/v1/ttf/p${n}.ttf`);
-const dir = () => new Directory(Paths.document, set);
+const dir = () => new Directory(Paths.document, set + 'tall');
 const pending = {};
-if (Platform.OS !== 'web') try { const old = new Directory(Paths.document, 'qcf2'); if (old.exists) old.delete(); } catch (e) { console.warn(e); } // the fonts of the print used before
+if (Platform.OS !== 'web') for (const x of ['qcf1', 'qcf2', 'qcf4']) try { const old = new Directory(Paths.document, x); if (old.exists) old.delete(); } catch (e) { console.warn(e); } // the fonts in the styles used before
 export const fontName = (n) => set + (dark ? 'd' : '') + 'p' + n;
 // The key of the Tajweed colors: [rule, day color: the printed Tajweed mushaf's (Dar al-Maarifa), night color: the same, lighter; its places in the fonts' palettes]
 export const TAJWEED = [['مد لازم ٦ حركات', '#B0026B', '#D93A95', 3], ['مد واجب ٤ أو ٥ حركات', '#EC018E', '#FF85CC', 9], ['مد جائز ٢ أو ٤ أو ٦ حركات', '#FA7F1F', '#FF9340', 4],
@@ -24,11 +24,12 @@ const paint = (b, night) => { // the first palette takes the day or night colors
   for (const i of [0, 1, 2, 14, 15]) set(i, night ? '#E0E0E0' : '#212427'); for (const [, day, dark, ...at] of TAJWEED) for (const i of at) set(i, night ? dark : day);
   return b;
 };
+const TALL = 1.3; // the letters are drawn taller, as in the mushaf page chosen for the style
 export const fontReady = (n) => Font.isLoaded(fontName(n));
 
 async function fetchFont(n) { // returns the local file, downloading it first if needed (via a .part file, so a broken download is never used)
   const d = dir(); if (!d.exists) d.create({ idempotent: true });
-  const f = new File(d, `p${n}.ttf`); for (const k of set === 'qcf4' ? ['t', 'b'] : ['b']) { const bold = new File(d, `p${n}${k}.ttf`); if (bold.exists) return bold; } // p<n>t.ttf: bold in the colors below; Tajweed p<n>b.ttf: in the colors used before
+  const f = new File(d, `p${n}.ttf`), bold = new File(d, `p${n}b.ttf`); if (bold.exists) return bold;
   if (!f.exists) {
     const part = new File(d, `p${n}.part`); if (part.exists) part.delete();
     await File.downloadFileAsync(url(n), part); await part.move(f);
@@ -41,14 +42,14 @@ export function loadPageFont(n) {
   if (fontReady(n)) return Promise.resolve();
   const key = fontName(n);
   return (pending[key] ||= (async () => {
-    // the letters of pages 1-2 are smaller in their fonts and drawn larger; 3571 and 2837 units per em: Tajweed letters the size of the plain ones; 1.3: and as bold, being thinner in their fonts (2500 / K in scripts/build-v1.py)
-    const bold = set === 'qcf4' ? (b) => paint(bolden(b, 1.3, Q.x4[n - 1], n < 3 ? 3571 : 2837)) : (b) => bolden(b, n < 3 ? 0.6 : 1), nt = dark, end = set === 'qcf4' ? 't.ttf' : 'b.ttf', d = Platform.OS !== 'web' && dir();
+    // the letters of pages 1-2 are smaller in their fonts and drawn larger; 3571 and 2837 units per em: Tajweed letters the size of the plain ones; 0.8: and as bold, being thinner in their fonts (2500 / K in scripts/build-v1.py)
+    const bold = set === 'qcf4' ? (b) => paint(bolden(b, 0.8, TALL, Q.x4[n - 1], n < 3 ? 3571 : 2837)) : (b) => bolden(b, 0.35, TALL), nt = dark, d = Platform.OS !== 'web' && dir();
     const save = async (name, bytes) => { const f = new File(d, name), part = new File(d, name + '.part'); if (part.exists) part.delete(); await part.write(bytes); await part.move(f); return new File(d, name); };
     let src;
     if (Platform.OS === 'web') { const b = bold(new Uint8Array(await (await fetch(url(n))).arrayBuffer())); src = URL.createObjectURL(new Blob([nt ? paint(b, true) : b])); } else {
       const raw = await fetchFont(n); let f = raw;
-      if (!raw.uri.endsWith(end)) { const b = await raw.bytes(); f = await save(`p${n}${end}`, raw.uri.endsWith('b.ttf') ? paint(b) : bold(b)); raw.delete(); }
-      if (nt) { const c = new File(d, `p${n}td.ttf`), old = new File(d, `p${n}bd.ttf`); if (old.exists) old.delete(); f = c.exists ? c : await save(`p${n}td.ttf`, paint(await f.bytes(), true)); }
+      if (!raw.uri.endsWith('b.ttf')) { f = await save(`p${n}b.ttf`, bold(await raw.bytes())); raw.delete(); }
+      if (nt) { const c = new File(d, `p${n}bd.ttf`); f = c.exists ? c : await save(`p${n}bd.ttf`, paint(await f.bytes(), true)); }
       src = f.uri;
     }
     await Font.loadAsync({ [key]: src });
