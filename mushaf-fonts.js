@@ -16,8 +16,8 @@ const pending = {};
 if (Platform.OS !== 'web') for (const x of ['qcf1', 'qcf2', 'qcf4']) try { const old = new Directory(Paths.document, x); if (old.exists) old.delete(); } catch (e) { console.warn(e); } // the fonts in the styles used before
 export const fontName = (n) => set + (dark ? 'd' : '') + 'p' + n;
 // The key of the Tajweed colors: [rule, day color: the printed Tajweed mushaf's (Dar al-Maarifa), night color: the same, lighter; its places in the fonts' palettes]
-export const TAJWEED = [['مد لازم ٦ حركات', '#B0026B', '#D93A95', 3], ['مد واجب ٤ أو ٥ حركات', '#EC018E', '#FF85CC', 9], ['مد جائز ٢ أو ٤ أو ٦ حركات', '#FA7F1F', '#FF9340', 4],
-  ['مد طبيعي حركتان', '#FDB614', '#FFC83D', 5], ['غنة وإخفاء', '#03A74C', '#2FC46F', 6], ['تفخيم', '#03709B', '#3E93C9', 7], ['قلقلة', '#04AEEE', '#4FD2FF', 8]];
+export const TAJWEED = [['مد لازم', '#B0026B', '#D93A95', 3], ['مد واجب', '#EC018E', '#FF85CC', 9], ['مد جائز', '#FA7F1F', '#FF9340', 4],
+  ['مد طبيعي', '#FDB614', '#FFC83D', 5], ['غنة وإخفاء', '#03A74C', '#2FC46F', 6], ['تفخيم', '#03709B', '#3E93C9', 7], ['قلقلة', '#04AEEE', '#4FD2FF', 8]];
 const paint = (b, night) => { // the first palette takes the day or night colors above, with black (0), gray (1, 2, 15) and the small frames (14) in the color of the app's text
   const v = new DataView(b.buffer, b.byteOffset), T = Array.from({ length: v.getUint16(4) }, (_, i) => 12 + 16 * i).find((r) => v.getUint32(r) === 0x4350414c), o = v.getUint32(T + 8), first = v.getUint16(o + 12);
   const set = (i, c) => b.set([5, 3, 1].map((k) => parseInt(c.slice(k, k + 2), 16)), o + v.getUint32(o + 8) + 4 * (first + i)); // blue, green, red

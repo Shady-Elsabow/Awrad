@@ -317,11 +317,18 @@ function PicPage({ n, cur, onAyah, onShare, onDrawn }) {
 const flowLines = (n) => { const out = []; for (let k = START[n - 1]; k < (START[n] ?? ALL.length); k++) { if (ALL[k].a === 1) out.push('h' + ALL[k].s); out.push([[k, `${ayahText(k)} ${ar(ALL[k].a)}`]]); } return out; };
 
 function Page({ lines, n, width, height, fit, cur, onAyah, onShare }) {
+  const tj = fit && fontName(n).startsWith('qcf4');
   return (
     <View style={[st.page, fit && st.pageFit, { width, height }]}>
       <PageHead n={n} />
       {fit && masr ? <PicPage n={n} cur={cur} onAyah={onAyah} onShare={onShare} /> : fit ? <MushafLines n={n} lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} /> : <FlowText lines={masr ? flowLines(n) : lines} cur={cur} onAyah={onAyah} onShare={onShare} />}
-      <Text style={[st.num, fit && st.noLine]}>{ar(n)}</Text>
+      <View>
+        <Text style={[st.num, fit && st.noLine, tj && { textAlign: 'left', paddingLeft: 54 }]}>{ar(n)}</Text>
+        {tj && <View style={st.key}>{/* the meaning of the Tajweed colors, as under the printed page; the page number and the headphones tab are on its left */}
+          {TAJWEED.map(([t, day, night]) => <View key={t} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 3 }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C === THEMES.dark ? night : day }} /><Text maxFontSizeMultiplier={1} style={{ fontSize: 10.5, lineHeight: 15, color: C.text }}>{whole(t)}</Text></View>)}
+        </View>}
+      </View>
     </View>
   );
 }
@@ -369,7 +376,7 @@ const TOUR = [
   ['search', 'البحث', 'ابحث بكلمة من آية أو باسم سورة.'],
   ['counter', 'تم', 'اضغطه بعد قراءة الصفحة لتُحسب من هدف اليوم.'],
   ['mark', 'علامة', 'احفظ الآية علامةَ قراءة أو حفظ أو ملاحظة.'],
-  ['palette', 'التجويد', 'تلوين أحكام التجويد في الصفحة. اضغط مطوّلًا لمعاني الألوان.'],
+  ['palette', 'التجويد', 'تلوين أحكام التجويد في الصفحة، ومعاني الألوان أسفلها.'],
   ['settings', 'الإعدادات', 'شكل المصحف، والهدف اليومي، وخطة الختمة، والتنبيهات.'],
   [null, 'الصفحة', 'اسحب لتقليب الصفحات. اضغط على آية لتحديدها، واضغط مطوّلًا لمشاركتها.'],
   ['player', 'التلاوة', 'اختر القارئ، وشغّل من الآية المحددة، وكرّر للحفظ. ويمكنك إعادة هذا الشرح من «الإعدادات».'],
@@ -724,11 +731,11 @@ function App() {
       <Bar dark={cfg.theme === 'dark'} />
       {/* top bar on the page colour: index, search, share on the right; counter, bookmark, tafsir, settings on the left */}
       <View style={st.top}>
-        {[[['menu', () => { setIq(''); setModal('index'); }], ['search', () => setSq('')], ['share', sharePage], ...(masr ? [] : [['palette', () => { update({ tj: !cfg.tj }); if (!cfg.tj) setModal('tajweed'); }]])],
+        {[[['menu', () => { setIq(''); setModal('index'); }], ['search', () => setSq('')], ['share', sharePage], ...(masr ? [] : [['palette', () => update({ tj: !cfg.tj })]])],
           [['counter', onDone], ['mark', () => setMarkAt(cfg.last != null && pageOf(cfg.last) === pg ? cfg.last : START[pg])], ['menu-book', () => setModal('tafsir')], ['settings', () => setModal('settings')]]].map((g, gi) => (
           <View key={gi} style={{ flexDirection: 'row-reverse' }}>
             {g.map(([id, on]) => (
-              <Pressable key={id} ref={spot(id)} onPress={safe(on)} onLongPress={id === 'counter' && kp ? khWard : id === 'palette' ? () => setModal('tajweed') : undefined} hitSlop={4} style={{ paddingHorizontal: 7 * k, paddingVertical: 4, alignItems: 'center' }}>
+              <Pressable key={id} ref={spot(id)} onPress={safe(on)} onLongPress={id === 'counter' && kp ? khWard : undefined} hitSlop={4} style={{ paddingHorizontal: 7 * k, paddingVertical: 4, alignItems: 'center' }}>
                 {id === 'mark' ? <MaterialIcons name={marked ? 'bookmark' : 'bookmark-border'} size={24} color={marked ? C.red : C.accent} />
                   : <MaterialIcons name={id === 'counter' ? (readToday ? 'check-circle' : 'task-alt') : id} size={24} color={id === 'palette' && !cfg.tj ? C.btn2 : C.accent} />}
                 {id === 'counter' && <View style={st.badge}><Text style={st.badgeTxt} maxFontSizeMultiplier={1}>{ar((cfg.read?.[dayKey()] || []).length)}</Text></View>}
@@ -863,18 +870,6 @@ function App() {
 
       <Modal visible={modal === 'tafsir'} onRequestClose={() => setModal(null)}>
         {modal === 'tafsir' && <Tafsir n={page.current + 1} id={cfg.tafsir} onClose={() => setModal(null)} />}
-      </Modal>
-
-      <Modal visible={modal === 'tajweed'} transparent animationType="fade" onRequestClose={() => setModal(null)}>
-        <Pressable style={st.dim} onPress={() => setModal(null)}>
-          <Pressable style={[st.popup, { height: 'auto', padding: 14 }]} onPress={() => {}}>
-            <Text style={[st.title, { marginTop: 0 }]}>معاني ألوان التجويد</Text>
-            {TAJWEED.map(([t, day, night]) => <View key={t} style={[st.field, { justifyContent: 'flex-start', gap: 10 }]}>
-              <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: cfg.theme === 'dark' ? night : day }} /><Text style={st.rowTxt}>{t}</Text></View>)}
-            <Btn t={cfg.tj ? 'إيقاف التلوين' : 'تشغيل التلوين'} on={() => update({ tj: !cfg.tj })} style={st.btn2} />
-            <Btn t="تم" on={() => setModal(null)} />
-          </Pressable>
-        </Pressable>
       </Modal>
 
       <Modal visible={markAt != null} transparent animationType="fade" onRequestClose={() => { setMarkAt(null); setNote(null); }}>
@@ -1056,6 +1051,7 @@ function App() {
 const makeStyles = (C) => StyleSheet.create({
   page: { paddingHorizontal: 24, paddingVertical: 16 },
   pageFit: { paddingHorizontal: 6, paddingVertical: 4 },
+  key: { position: 'absolute', top: 1, bottom: 1, right: 2, left: 90, flexDirection: 'row-reverse', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'space-evenly', columnGap: 8, borderWidth: 1, borderColor: C.line, borderRadius: 8 },
   noLine: { borderTopWidth: 0, borderBottomWidth: 0 },
   headTxt: { fontFamily: F, fontSize: 12, lineHeight: 20, color: C.title },
   surah: { fontFamily: F, textAlign: 'center', color: C.title },
