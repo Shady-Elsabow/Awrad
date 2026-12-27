@@ -1,10 +1,10 @@
 # Adds to quran.json the lines of the printed Madina mushaf (1405H print, QCF V1), exactly as printed. Per page:
 #  - v1: "h<surah>", "b" (basmala) or [[ayahIndex, glyphs] or [ayahIndex, glyphs, width of the ayah sign that ends it], ...]
 #  - w1: the width of each line, in em (the glyphs side by side, with nothing between them, are the printed line)
-#  - v4: the same lines in the glyphs of the colored QCF V4 Tajweed fonts, a fourth item being the page of their font when it is
-#    not this page (that print breaks 25 pages elsewhere)
+#  - v4: the same lines with every word that has a color in the glyphs of the colored QCF V4 Tajweed fonts, a fourth item being the
+#    page of their font when it is not this page (that print breaks 25 pages elsewhere), or -1: words without a color, as in v1
 #  - x4: per page of the V4 fonts, how wide the app draws each glyph from U+FC41 on, in percent, so that the colored words take the
-#    places of the plain ones: the words between two ayah signs fill the same room, each as close to its own place as it goes
+#    places of the plain ones: the colored words between two others fill the same room, each as close to its own place as it goes
 #    without being drawn over C times wider or narrower than the others there; a fraction is blank added on its right, in em
 # and moves ayahs, pages and surahs to the pages of this print.
 # Run after build-data.py, fetch-v1.py and fetch-v2.py (V4 fonts in data-raw/v4fonts, from verses.quran.foundation):  python3 scripts/build-v1.py
@@ -20,6 +20,12 @@ C, X4 = 1.2, [{} for _ in range(604)]
 K = [14.17 / 16.08, 0.7, 0.7]  # the size of the V4 letters beside the V1 ones: a full line of the one over that of the other; pages 1 and 2 (used in mushaf-fonts.js too)
 def over(p, c):  # how far a V4 glyph reaches to the right of its place, in em
     f = TTFont(f'data-raw/v4fonts/p{p}.ttf', lazy=True); g = f.getBestCmap()[ord(c)]; return (max(f['glyf'][x].xMax for x in [g] + [l.name for l in f['COLR'].ColorLayers.get(g, [])] if f['glyf'][x].numberOfContours) - f['hmtx'][g][0]) / 2500
+@functools.cache
+def colors(p): f = TTFont(f'data-raw/v4fonts/p{p}.ttf', lazy=True); cm, L = f.getBestCmap(), f['COLR'].ColorLayers; return {chr(c) for c, g in cm.items() if any(3 <= x.colorID <= 9 for x in L.get(g, []))}
+def add(l, k, t, p, w=0):  # a word or a sign (w wide) to the runs of a line
+    x = l[2][-1] if l[2] else None
+    if x and x[0] == k and not x[2] and (w or x[3] == p): x[1] += t; x[2] = w
+    else: l[2].append([k, t, w, p])
 slots = []
 for p in range(1, 605):
     L = {}
@@ -32,17 +38,15 @@ for p in range(1, 605):
                 if not l[0] or l[0][-1][0] != k: l[0].append([k, ''])
                 if w['char_type_name'] == 'end': assert len(w['code_v1']) == 1; l[0][-1].append(round(adv, 3))
                 else: l[0][-1][1] += c
-                if w['char_type_name'] == 'end':
-                    if not l[2] or l[2][-1][0] != k: l[2].append([k, ''])
-                    l[2][-1] += [round(adv, 3)] + [v4p] * (v4p != p); l[3].append([]); word = None; continue
+                if w['char_type_name'] == 'end': add(l, k, '', p, round(adv, 3)); l[3].append([]); word = None; continue
+                if not colors(v4p) & set(v4): add(l, k, c, -1); l[3].append([]); continue
                 if l is word: l[3][-1][-1][2] += adv; continue  # the V4 word goes with its first glyph; a second one the print has on another line (FIX) goes there too
                 t = v4[g] if (v['verse_key'], w['position'], 1) in FIX else v4; word = l
-                if not l[2] or l[2][-1][0] != k: l[2].append([k, ''])
-                l[2][-1][1] += t; seg = l[3][-1]
+                add(l, k, t, v4p); seg = l[3][-1]
                 if sum(map(font('v4fonts', v4p), t)): seg.append([v4p, t, adv])
                 else: seg[-1][1] += t; seg[-1][2] += adv  # 40:77: the word is with the one before, its pause mark alone
     for l in L.values():
-        for x in l[2]: x += [0, V2[f"{Q['ayahs'][x[0]][0]}:{Q['ayahs'][x[0]][1]}", 1][0]] * (len(x) == 2 and V2[f"{Q['ayahs'][x[0]][0]}:{Q['ayahs'][x[0]][1]}", 1][0] != p)
+        l[2] = [x[:4 if x[3] != p else 3 if x[2] else 2] for x in l[2]]
         for i, seg in enumerate(l[3]):
             if not seg: continue
             own = [K[min(p, 3) % 3] * sum(map(font('v4fonts', q), t)) for q, t, _ in seg]; raw = [a / o for (_, _, a), o in zip(seg, own)]; room = sum(a for *_, a in seg); m = room / sum(own)

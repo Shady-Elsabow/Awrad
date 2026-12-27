@@ -71,6 +71,6 @@ export function bolden(b, k = 1, h = 1, x, em) { // Uint8Array -> Uint8Array
   const N = { glyf: out.subarray(0, p), loca, hmtx: side, ...(x && { GPOS: new Uint8Array([0, 1, 0, 0, 0, 10, 0, 12, 0, 14, 0, 0, 0, 0, 0, 0]) }) }, all = Object.entries(T).map(([k, t]) => [t.r, N[k] || b.slice(t.o, t.o + t.n), k]); // the file again, table by table
   const file = new Uint8Array(all.reduce((a, [, d]) => a + ((d.length + 3) & ~3), 12 + 16 * count)), fv = new DataView(file.buffer); file.set(b.subarray(0, 12 + 16 * count));
   let z = 12 + 16 * count;
-  for (const [r, d, k] of all) { file.set(d, z); fv.setUint32(r + 8, z); fv.setUint32(r + 12, d.length); if (k === 'head') { fv.setInt16(z + 50, 1); if (em) fv.setUint16(z + 18, em); } if (k === 'hhea' && em) { fv.setInt16(z + 4, 1.24 * em); fv.setInt16(z + 6, -0.67 * em); } z += (d.length + 3) & ~3; }
+  for (const [r, d, k] of all) { file.set(d, z); fv.setUint32(r + 8, z); fv.setUint32(r + 12, d.length); if (k === 'head') { fv.setInt16(z + 50, 1); if (em) fv.setUint16(z + 18, em); } if (k === 'hhea') { const e = em || v.getUint16(T.head.o + 18); fv.setInt16(z + 4, 1.24 * e); fv.setInt16(z + 6, -0.67 * e); } if (k === 'OS/2') file[z + 63] &= 127; /* these heights, not the ones in OS/2 */ z += (d.length + 3) & ~3; }
   return file;
 }
