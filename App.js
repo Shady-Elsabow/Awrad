@@ -115,19 +115,17 @@ const Sign = ({ a, w, fs, f = fs * Math.min(1, (0.85 * w) / SIGN), d = a > 99 ? 
       </View>
     </View>
   </View>);
-// The fonts page n is drawn with when `name` is its font: the plain one, and for Tajweed the colored one (a few pages take words from that of the page beside).
-const pageFonts = (n, name = fontName(n)) => [...new Set([fontName(n, 'qcf1'), name, ...(name.startsWith('qcf4') ? Q.v4[n - 1].flatMap((l) => (Array.isArray(l) ? l.filter((x) => x[3] > 0).map((x) => fontName(x[3], 'qcf4')) : [])) : [])])];
 function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { // shot: drawn for the shared picture
-  const want = fontName(n), [name, setName] = useState(want); // turning the colors on or off: the page stays as it is until the other fonts are ready
-  if (name !== want && pageFonts(n, want).every(fontReady)) setName(want);
-  const tj = name.startsWith('qcf4'), lines = (tj ? Q.v4 : Q.v1)[n - 1], ready = pageFonts(n, name).every(fontReady);
+  const want = fontName(n), [name, setName] = useState(want); // turning the colors on or off: the page stays as it is until the other font is ready
+  if (name !== want && fontReady(want)) setName(want);
+  const lines = Q.v1[n - 1], ready = fontReady(name);
   const [box, setBox] = useState(null);
   const [failed, setFailed] = useState(false);
   const [round, setRound] = useState(0); // bumped by the "retry" button
   const [, redraw] = useState(0);
   useEffect(() => { // on failure: 3 automatic retries (after 2, 4 and 8 s), then stop and offer a retry button
     let live = true, t, tries = 0;
-    const go = () => Promise.all(pageFonts(n, want).map(loadPageFont)).then(() => { if (!live) return; redraw((x) => x + 1); if (ahead && !want.startsWith('qcf4')) pageFonts(n, fontName(n, 'qcf4')).forEach((f) => loadPageFont(f).catch(() => {})); }).catch((e) => { console.warn(e); if (!live) return; if (tries < 3) t = setTimeout(go, 2000 << tries++); else setFailed(true); });
+    const go = () => loadPageFont(want).then(() => { if (!live) return; redraw((x) => x + 1); if (ahead) loadPageFont(fontName(n, ahead)).catch(() => {}); }).catch((e) => { console.warn(e); if (!live) return; if (tries < 3) t = setTimeout(go, 2000 << tries++); else setFailed(true); });
     setFailed(false); go();
     return () => { live = false; clearTimeout(t); };
   }, [round, want]);
@@ -145,8 +143,8 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
         if (l === 'b') return <Text key={i} allowFontScaling={false} numberOfLines={1} style={[st.qline, { fontSize: fs * 0.85, fontWeight: 'bold', textAlign: 'center' }]}>{BASMALA}</Text>;
         if (typeof l === 'string') return <SurahName key={i} s={+l.slice(1)} h={fs * 1.6} />;
         return (
-          <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: fontName(n, 'qcf1'), fontSize: size(i), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingTop: fs * 0.75, paddingBottom: fs * 0.65, marginTop: (first ? fs * 0.3 : 0) - fs * 0.75, marginBottom: (first ? fs * 0.3 : 0) - fs * 0.65, marginHorizontal: -0.42 * fs, maxWidth: box.w + 0.84 * fs, zIndex: lines.length - i }}>{/* the box is larger than the line, which stays where it is: a mark or letter past the edge of its box is cut off (the tallest is 2.9 em). zIndex: a tap where two boxes overlap goes to the upper line, whose letters are there */}
-            {l.map(([k, t, w, p], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={[k === cur && st.hl, tj && t && p !== -1 && { fontFamily: p ? name.replace(/\d+$/, p) : name }]}>{t}{!!w && <Sign a={ALL[k].a} w={w} fs={size(i)} />}</Text>)}
+          <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: size(i), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingTop: fs * 0.75, paddingBottom: fs * 0.65, marginTop: (first ? fs * 0.3 : 0) - fs * 0.75, marginBottom: (first ? fs * 0.3 : 0) - fs * 0.65, marginHorizontal: -0.42 * fs, maxWidth: box.w + 0.84 * fs, zIndex: lines.length - i }}>{/* the box is larger than the line, which stays where it is: a mark or letter past the edge of its box is cut off (the tallest is 2.9 em). zIndex: a tap where two boxes overlap goes to the upper line, whose letters are there */}
+            {l.map(([k, t, w], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{t}{!!w && <Sign a={ALL[k].a} w={w} fs={size(i)} />}</Text>)}
           </Text>
         );
       })}
@@ -320,7 +318,7 @@ function PicPage({ n, cur, onAyah, onShare, onDrawn }) {
 const flowLines = (n) => { const out = []; for (let k = START[n - 1]; k < (START[n] ?? ALL.length); k++) { if (ALL[k].a === 1) out.push('h' + ALL[k].s); out.push([[k, `${ayahText(k)} ${ar(ALL[k].a)}`]]); } return out; };
 
 function Page({ lines, n, width, height, fit, cur, onAyah, onShare }) {
-  const tj = fit && fontName(n).startsWith('qcf4');
+  const tj = fit && fontName(n) !== fontName(n, '');
   return (
     <View style={[st.page, fit && st.pageFit, { width, height }]}>
       <PageHead n={n} />
@@ -621,7 +619,7 @@ function App() {
       .finally(() => { running.current = null; setQueue((q) => (ok ? q.filter((x) => x !== f) : [...q])); }); // paused: already out of the queue
   }, [queue]);
   useKeepAwake(); // the screen stays on while the app is open, as with a printed mushaf in hand
-  const wifi = Network.useNetworkState().type === Network.NetworkStateType.WIFI, auto = useRef(false), offKey = cfg.tj ? 'offline4both' : 'offline1tall' // the font set on screen is the one kept on the phone
+  const wifi = Network.useNetworkState().type === Network.NetworkStateType.WIFI, auto = useRef(false), offKey = 'offline1tall';
   useEffect(() => { // the whole mushaf downloads by itself on Wi-Fi, and an automatic download stops off it
     if (!loaded) return;
     if (!wifi) { if (auto.current) fcancel.current = true; return; }
@@ -677,7 +675,7 @@ function App() {
   const sharePage = safe(async () => {
     if (shot) return;
     const n = page.current + 1;
-    try { await (masr ? MASR.pagePic(n) : Promise.all(pageFonts(n).map(loadPageFont))); } catch { return alert('تعذر تجهيز صورة الصفحة، تأكد من الاتصال بالإنترنت'); }
+    try { await (masr ? MASR.pagePic(n) : loadPageFont(fontName(n))); } catch { return alert('تعذر تجهيز صورة الصفحة، تأكد من الاتصال بالإنترنت'); }
     setShot(n);
   });
   const onShot = safe(async () => {
@@ -953,10 +951,10 @@ function App() {
             {masr && <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>مصحف مصر من وزارة الأوقاف المصرية بخط الشمرلي. صفحاته (نحو ٣٥ ميجابايت) تُحمَّل مرة واحدة وتبقى على جهازك.</Text>}
             {!masr && <>
             <Text style={st.sub}>المصحف بدون إنترنت</Text>
-            {cfg[offKey] ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ {cfg.tj ? 'مصحف التجويد' : 'المصحف'} كاملًا محمّل على جهازك</Text>
+            {cfg[offKey] ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ المصحف كاملًا محمّل على جهازك</Text>
               : fdl == null ? <Btn t="تحميل المصحف كاملًا" on={downloadMushaf} />
                 : <Btn t={`جاري التحميل ${ar(Math.floor(fdl * 100))}٪ — إلغاء`} style={st.btn2} on={() => { fcancel.current = true; }} />}
-            <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>كل صفحة تفتحها تُحمَّل مرة واحدة وتبقى محفوظة على جهازك. هذا الزر يحمّل الصفحات كلها (نحو {cfg.tj ? '٢٥٠' : '٩٠'} ميجابايت) لتقرأ بدون إنترنت.</Text></>}
+            <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>كل صفحة تفتحها تُحمَّل مرة واحدة وتبقى محفوظة على جهازك. هذا الزر يحمّل الصفحات كلها (نحو ٩٠ ميجابايت) لتقرأ بدون إنترنت.</Text></>}
           </Card>
           <Card t="وردي">
             <Text style={st.sub}>خطة الختمة</Text>
