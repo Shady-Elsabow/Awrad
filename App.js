@@ -7,7 +7,7 @@ import { captureRef } from 'react-native-view-shot';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Q from './quran.json';
-import { fontName, fontReady, loadPageFont, downloadAllFonts, setFontSet, TAJWEED } from './mushaf-fonts';
+import { fontName, fontReady, loadPageFont, downloadAllFonts, setFontSet, ahead, TAJWEED } from './mushaf-fonts';
 import { readCache, writeCache } from './cache';
 import { setReminders, DEFAULT_TIMES } from './reminders';
 import RECITERS from './reciters.json'; // from everyayah.com/data/recitations.js. Translation/dubbed recordings are parked in reciters-translations.json (removed for now, Dec 2026).
@@ -108,41 +108,44 @@ const SIGN = 0.926, SIGN_PIC = require('./assets/ayah-sign.png');
 const Sign = ({ a, w, fs, f = fs * Math.min(1, (0.85 * w) / SIGN), d = a > 99 ? 0.5 : a > 9 ? 0.66 : 0.8 }) => ( // d: the number's size; its digits drawn close together
   <View style={{ width: w * fs, height: 1.15 * f, alignItems: 'center', transform: [{ translateY: 0.575 * f - 0.29 * fs }] }}>
     <Image source={SIGN_PIC} style={{ width: SIGN * f, height: 1.15 * f, tintColor: C.accent }} />
-    <View style={{ position: 'absolute', top: 0, bottom: 0, left: -f, right: -f, alignItems: 'center', justifyContent: 'center' }}>{/* wider than the sign: the number never wraps */}
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: -f, right: -f, alignItems: 'center', justifyContent: 'center' }}>{/* wider than the sign: the number never wraps; a tap beside the sign goes to the word there */}
       <View style={{ flexDirection: 'row', direction: 'ltr', transform: [{ translateX: -0.11 * d * f }, { translateY: -0.2 * f }] }}>{/* one digit per box: close together, the same on every phone */}
         {ar(a).split('').map((c, x) => <Text key={x} allowFontScaling={false} style={{ width: 0.4 * d * f, textAlign: 'center', fontFamily: F, fontWeight: 'bold', fontSize: d * f, lineHeight: f, color: C.text, includeFontPadding: false }}>{c}</Text>)}
       </View>
     </View>
   </View>);
+// The fonts page n is drawn with when `name` is its font: the plain one, and for Tajweed the colored one (a few pages take words from that of the page beside).
+const pageFonts = (n, name = fontName(n)) => [...new Set([fontName(n, 'qcf1'), name, ...(name.startsWith('qcf4') ? Q.v4[n - 1].flatMap((l) => (Array.isArray(l) ? l.filter((x) => x[3] > 0).map((x) => fontName(x[3], 'qcf4')) : [])) : [])])];
 function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { // shot: drawn for the shared picture
-  const name = fontName(n), tj = name.startsWith('qcf4'), lines = (tj ? Q.v4 : Q.v1)[n - 1];
-  const fonts = [...new Set([n, ...lines.flatMap((l) => (Array.isArray(l) ? l.map((x) => (tj && x[3]) || n) : []))])]; // a few Tajweed pages take words from the font of the page beside
+  const want = fontName(n), [name, setName] = useState(want); // turning the colors on or off: the page stays as it is until the other fonts are ready
+  if (name !== want && pageFonts(n, want).every(fontReady)) setName(want);
+  const tj = name.startsWith('qcf4'), lines = (tj ? Q.v4 : Q.v1)[n - 1], ready = pageFonts(n, name).every(fontReady);
   const [box, setBox] = useState(null);
-  const [ready, setReady] = useState(fonts.every(fontReady));
   const [failed, setFailed] = useState(false);
   const [round, setRound] = useState(0); // bumped by the "retry" button
+  const [, redraw] = useState(0);
   useEffect(() => { // on failure: 3 automatic retries (after 2, 4 and 8 s), then stop and offer a retry button
     let live = true, t, tries = 0;
-    const go = () => Promise.all(fonts.map(loadPageFont)).then(() => live && setReady(true)).catch((e) => { console.warn(e); if (!live) return; if (tries < 3) t = setTimeout(go, 2000 << tries++); else setFailed(true); });
-    if (!ready) { setFailed(false); go(); }
+    const go = () => Promise.all(pageFonts(n, want).map(loadPageFont)).then(() => { if (!live) return; redraw((x) => x + 1); if (ahead && !want.startsWith('qcf4')) pageFonts(n, fontName(n, 'qcf4')).forEach((f) => loadPageFont(f).catch(() => {})); }).catch((e) => { console.warn(e); if (!live) return; if (tries < 3) t = setTimeout(go, 2000 << tries++); else setFailed(true); });
+    setFailed(false); go();
     return () => { live = false; clearTimeout(t); };
-  }, [round]);
+  }, [round, want]);
   const first = n <= 2; // pages 1-2: short centered lines
   const widths = Q.w1[n - 1], avail = box ? box.w * 0.99 : 0;
   const fs = box ? Math.min(avail / median(widths), box.h / 15 / (first ? 1.25 : 1.9)) : 0; // lines 1.9 em apart, as on the page chosen for the style, which leaves margins on most phones; a rare longer line shrinks a little.
   const size = (i) => Math.min(fs, avail / widths[i]);
   useEffect(() => { if (ready && fs > 0) onDrawn?.(); }, [ready, fs > 0]);
   return (
-    <View style={{ flex: 1, justifyContent: first && ready ? 'center' : 'space-between' }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+    <View style={{ flex: 1, justifyContent: first && ready ? 'center' : 'space-between', marginVertical: 12 }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       {!ready && <Text style={{ textAlign: 'center', fontSize: 12, color: failed ? C.red : C.btn2 }}>{failed ? 'تعذر تحميل خط المصحف لهذه الصفحة، تأكد من الاتصال بالإنترنت' : 'جاري تحميل خط الصفحة…'}</Text>}
-      {!ready && failed && <Pressable onPress={() => setRound(round + 1)} style={{ alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 4, borderRadius: 12, backgroundColor: C.accent }}><Text style={{ color: C.onAccent, fontSize: 12, fontWeight: 'bold' }}>إعادة المحاولة</Text></Pressable>}
+      {failed && <Pressable onPress={() => setRound(round + 1)} style={{ alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 4, borderRadius: 12, backgroundColor: C.accent }}><Text style={{ color: C.onAccent, fontSize: 12, fontWeight: 'bold' }}>إعادة المحاولة</Text></Pressable>}
       {!ready && <FlowText lines={flow} cur={cur} onAyah={onAyah} onShare={onShare} />}
       {ready && fs > 0 && lines.map((l, i) => {
         if (l === 'b') return <Text key={i} allowFontScaling={false} numberOfLines={1} style={[st.qline, { fontSize: fs * 0.85, fontWeight: 'bold', textAlign: 'center' }]}>{BASMALA}</Text>;
         if (typeof l === 'string') return <SurahName key={i} s={+l.slice(1)} h={fs * 1.6} />;
         return (
-          <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: size(i), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingTop: fs * 0.75, paddingBottom: fs * 0.65, marginTop: (first ? fs * 0.3 : 0) - fs * 0.75, marginBottom: (first ? fs * 0.3 : 0) - fs * 0.65, marginHorizontal: -0.42 * fs, maxWidth: box.w + 0.84 * fs, zIndex: lines.length - i }}>{/* the box is larger than the line, which stays where it is: a mark or letter past the edge of its box is cut off (the tallest is 2.9 em). zIndex: a tap where two boxes overlap goes to the upper line, whose letters are there */}
-            {l.map(([k, t, w, p], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={[k === cur && st.hl, tj && p && { fontFamily: fontName(p) }]}>{t}{!!w && <Sign a={ALL[k].a} w={w} fs={size(i)} />}</Text>)}
+          <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: fontName(n, 'qcf1'), fontSize: size(i), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingTop: fs * 0.75, paddingBottom: fs * 0.65, marginTop: (first ? fs * 0.3 : 0) - fs * 0.75, marginBottom: (first ? fs * 0.3 : 0) - fs * 0.65, marginHorizontal: -0.42 * fs, maxWidth: box.w + 0.84 * fs, zIndex: lines.length - i }}>{/* the box is larger than the line, which stays where it is: a mark or letter past the edge of its box is cut off (the tallest is 2.9 em). zIndex: a tap where two boxes overlap goes to the upper line, whose letters are there */}
+            {l.map(([k, t, w, p], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={[k === cur && st.hl, tj && t && p !== -1 && { fontFamily: p ? name.replace(/\d+$/, p) : name }]}>{t}{!!w && <Sign a={ALL[k].a} w={w} fs={size(i)} />}</Text>)}
           </Text>
         );
       })}
@@ -322,10 +325,10 @@ function Page({ lines, n, width, height, fit, cur, onAyah, onShare }) {
       <PageHead n={n} />
       {fit && masr ? <PicPage n={n} cur={cur} onAyah={onAyah} onShare={onShare} /> : fit ? <MushafLines n={n} lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} /> : <FlowText lines={masr ? flowLines(n) : lines} cur={cur} onAyah={onAyah} onShare={onShare} />}
       <View>
-        <Text style={[st.num, fit && st.noLine, tj && { textAlign: 'left', paddingLeft: 54 }]}>{ar(n)}</Text>
-        {tj && <View style={st.key}>{/* the meaning of the Tajweed colors, as under the printed page; the page number and the headphones tab are on its left */}
-          {TAJWEED.map(([t, day, night]) => <View key={t} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 3 }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C === THEMES.dark ? night : day }} /><Text maxFontSizeMultiplier={1} style={{ fontSize: 10.5, lineHeight: 15, color: C.text }}>{whole(t)}</Text></View>)}
+        <Text style={[st.num, fit && st.noLine]}>{ar(n)}</Text>
+        {tj && <View style={st.key}>{/* the meaning of the Tajweed colors, as under the printed page; with the page number between its halves, and the headphones tab on its left */}
+          {[TAJWEED.slice(0, 4), TAJWEED.slice(4)].map((half, i) => <View key={i} style={{ flexGrow: 1, flexBasis: i ? 0 : 50, flexDirection: 'row-reverse', flexWrap: 'wrap', alignContent: 'center' }}>{half.map(([t, day, night], j) => <View key={t} style={{ width: i && !j ? '100%' : '50%', flexDirection: 'row-reverse', alignItems: 'center', gap: 3 }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C === THEMES.dark ? night : day }} /><Text maxFontSizeMultiplier={1} style={{ fontSize: 10.5, lineHeight: 14, color: C.text }}>{whole(t)}</Text></View>)}</View>)}
         </View>}
       </View>
     </View>
@@ -447,7 +450,7 @@ function App() {
   const spot = (id) => (r) => { spots.current[id] = r; };
   const tutAudio = useRef(null); // whether the audio bar was up before the tutorial raised it
   applyTheme(cfg.theme);
-  applyEdition(cfg.ed); setFontSet(cfg.tj && cfg.ed !== 'masr', cfg.theme === 'dark');
+  applyEdition(cfg.ed); setFontSet(cfg.tj && cfg.ed !== 'masr', cfg.theme === 'dark', cfg.tj != null);
   const [tut, setTut] = useState(cfg.tutorial ? null : 0); // tutorial step; shown on the first launch
   const [fdl, setFdl] = useState(null); // whole-mushaf font download progress 0..1
   const fcancel = useRef(false);
@@ -617,7 +620,7 @@ function App() {
       .finally(() => { running.current = null; setQueue((q) => (ok ? q.filter((x) => x !== f) : [...q])); }); // paused: already out of the queue
   }, [queue]);
   useKeepAwake(); // the screen stays on while the app is open, as with a printed mushaf in hand
-  const wifi = Network.useNetworkState().type === Network.NetworkStateType.WIFI, auto = useRef(false), offKey = cfg.tj ? 'offline4tall' : 'offline1tall' // the font set on screen is the one kept on the phone
+  const wifi = Network.useNetworkState().type === Network.NetworkStateType.WIFI, auto = useRef(false), offKey = cfg.tj ? 'offline4both' : 'offline1tall' // the font set on screen is the one kept on the phone
   useEffect(() => { // the whole mushaf downloads by itself on Wi-Fi, and an automatic download stops off it
     if (!loaded) return;
     if (!wifi) { if (auto.current) fcancel.current = true; return; }
@@ -674,7 +677,7 @@ function App() {
   const sharePage = safe(async () => {
     if (shot) return;
     const n = page.current + 1 - (page.current % 2); // the odd page of the pair
-    try { await Promise.all([n, n + 1].map((p) => (masr ? MASR.pagePic(p) : loadPageFont(p)))); } catch { return alert('تعذر تجهيز صورة الصفحة، تأكد من الاتصال بالإنترنت'); }
+    try { await Promise.all([n, n + 1].map((p) => (masr ? MASR.pagePic(p) : Promise.all(pageFonts(p).map(loadPageFont))))); } catch { return alert('تعذر تجهيز صورة الصفحة، تأكد من الاتصال بالإنترنت'); }
     shots.current = []; setShot(n);
   });
   const onShot = safe(async () => {
@@ -767,8 +770,8 @@ function App() {
               </Pressable>)} />}
           </View>)}
       {/* pages turn sideways (right to left) or, by a setting, downwards; the vertical list is built again once its height is known */}
-      <FlatList ref={list} data={Q.pages} horizontal={!vert} inverted={!vert} pagingEnabled key={width + cfg.mode + cfg.theme + (masr ? 'm' : cfg.tj ? 't' : '') + (vert ? 'v' + (listH > 0) : '')} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
-        keyExtractor={(_, i) => String(i)} initialNumToRender={2} windowSize={3} extraData={mark} initialScrollIndex={page.current}
+      <FlatList ref={list} data={Q.pages} horizontal={!vert} inverted={!vert} pagingEnabled key={width + cfg.mode + cfg.theme + (masr ? 'm' : '') + (vert ? 'v' + (listH > 0) : '')} onLayout={(e) => setListH(e.nativeEvent.layout.height)}
+        keyExtractor={(_, i) => String(i)} initialNumToRender={2} windowSize={3} extraData={`${mark} ${cfg.tj}`} initialScrollIndex={page.current}
         onMomentumScrollEnd={(e) => { page.current = Math.round(vert ? e.nativeEvent.contentOffset.y / listH : e.nativeEvent.contentOffset.x / width); visit(page.current); }}
         getItemLayout={(_, i) => ({ length: vert ? listH : width, offset: (vert ? listH : width) * i, index: i })}
         renderItem={({ item, index: i }) => <Page lines={item} n={i + 1} width={width} height={listH || undefined} fit={cfg.mode === 'normal'} cur={mark} onAyah={onAyah}
@@ -955,7 +958,7 @@ function App() {
             {cfg[offKey] ? <Text style={[st.rowTxt, { textAlign: 'right' }]}>✓ {cfg.tj ? 'مصحف التجويد' : 'المصحف'} كاملًا محمّل على جهازك</Text>
               : fdl == null ? <Btn t="تحميل المصحف كاملًا" on={downloadMushaf} />
                 : <Btn t={`جاري التحميل ${ar(Math.floor(fdl * 100))}٪ — إلغاء`} style={st.btn2} on={() => { fcancel.current = true; }} />}
-            <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>كل صفحة تفتحها تُحمَّل مرة واحدة وتبقى محفوظة على جهازك. هذا الزر يحمّل الصفحات كلها (نحو {cfg.tj ? '١٦٠' : '٩٠'} ميجابايت) لتقرأ بدون إنترنت.</Text></>}
+            <Text style={[st.rowTxt, { textAlign: 'right', fontSize: 13 }]}>كل صفحة تفتحها تُحمَّل مرة واحدة وتبقى محفوظة على جهازك. هذا الزر يحمّل الصفحات كلها (نحو {cfg.tj ? '٢٥٠' : '٩٠'} ميجابايت) لتقرأ بدون إنترنت.</Text></>}
           </Card>
           <Card t="وردي">
             <Text style={st.sub}>خطة الختمة</Text>
@@ -1053,7 +1056,7 @@ function App() {
 const makeStyles = (C) => StyleSheet.create({
   page: { paddingHorizontal: 24, paddingVertical: 16 },
   pageFit: { paddingHorizontal: 6, paddingVertical: 4 },
-  key: { position: 'absolute', top: 1, bottom: 1, right: 2, left: 90, flexDirection: 'row-reverse', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'space-evenly', columnGap: 8, borderWidth: 1, borderColor: C.line, borderRadius: 8 },
+  key: { position: 'absolute', top: 9, bottom: 1, right: 2, left: 52, flexDirection: 'row-reverse', gap: 40, paddingHorizontal: 6, borderWidth: 1, borderColor: C.line, borderRadius: 8 },
   noLine: { borderTopWidth: 0, borderBottomWidth: 0 },
   headTxt: { fontFamily: F, fontSize: 12, lineHeight: 20, color: C.title },
   surah: { fontFamily: F, textAlign: 'center', color: C.title },
