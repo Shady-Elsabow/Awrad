@@ -207,12 +207,12 @@ function FlowText({ lines, cur, onAyah, onShare }) {
 const dayKey = (d = 0) => { const t = new Date(Date.now() - d * 864e5); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
 // Khatma plan: finish the mushaf in kh.days days from kh.start; kh.pages = pages marked «تم» since then. The ward is made of
 // whole quarters of a hizb (pages past 240 days): 30 days is a juz a day. What is left is shared over the days left
-// (a missed day spreads over the days after it); the last day takes the rest.
+// (a missed day spreads over the days after it).
 const khPlan = (kh, todayPages) => {
   const before = kh.pages.filter((p) => !todayPages.includes(p)), day = Math.round((new Date(dayKey()) - new Date(kh.start)) / 864e5) + 1;
   const U = kh.days > Q.qs.length ? START : Q.qs, N = Q.pages.length, end = (u) => (u < U.length ? pageOf(U[u] - 1) : N - 1); // unit u: its first ayah U[u], its last page
   let u = 0; while (u < U.length && Array.from({ length: end(u + 1) - pageOf(U[u]) + 1 }, (_, i) => pageOf(U[u]) + i).every((p) => before.includes(p))) u++;
-  const left = U.length - u, daysLeft = kh.days - day + 1, k = Math.min(left, daysLeft > 1 ? Math.max(1, Math.ceil((left - U.length % kh.days) / daysLeft)) : left);
+  const left = U.length - u, daysLeft = kh.days - day + 1, at = (d) => Math.ceil((U.length * d) / kh.days), k = daysLeft < 2 ? left : u === at(day - 1) ? at(day) - u : Math.ceil(left / daysLeft); // at(d): the units read after d days
   const from = u < U.length ? pageOf(U[u]) : N - 1, to = end(u + k), juz = U === Q.qs && u % 8 === 0 && k === 8 ? u / 8 + 1 : 0;
   return { day, from, to, k: U[u], juz, goal: Math.max(1, to - from + 1 - before.filter((p) => p >= from && p <= to).length), done: u >= U.length };
 };
