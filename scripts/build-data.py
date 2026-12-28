@@ -41,6 +41,7 @@ clean = lambda t: re.sub('[ً-ٰٟۖ-ۭ]', '', t.replace('آ', 'آ')).replace(
 surahs = [[clean(s['name']), next(x[2] + 1 for x in ayahs if x[0] == s['number'])] for s in tz]
 rub = [a['hizbQuarter'] for s in tz for a in s['ayahs']]
 qs = [k for k in range(len(rub)) if k == 0 or rub[k] != rub[k - 1]]  # first ayah of each quarter of a hizb (240): a page's quarter is how many start at or before its first ayah
+qs[105] -= 1  # Tanzil starts this quarter at 15:50; the Madina mushaf's sign is at 15:49
 json.dump({'surahs': surahs, 'ayahs': ayahs, 'pages': pages, 'v2': v2, 'qs': qs}, open('quran.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 L = [l for p in v2 for l in p]
 print(len(ayahs), 'ayahs;', sum(1 for l in L if isinstance(l, str) and l[0] == 'h'), 'headers;', sum(1 for l in L if l == 'b'), 'basmalas;', min(len(p) for p in pages), 'min ayah items per page')
