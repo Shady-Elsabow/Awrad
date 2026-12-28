@@ -325,11 +325,12 @@ function Page({ lines, n, width, height, fit, cur, onAyah, onShare }) {
       <PageHead n={n} />
       {fit && masr ? <PicPage n={n} cur={cur} onAyah={onAyah} onShare={onShare} /> : fit ? <MushafLines n={n} lines={lines} cur={cur} onAyah={onAyah} onShare={onShare} /> : <FlowText lines={masr ? flowLines(n) : lines} cur={cur} onAyah={onAyah} onShare={onShare} />}
       <View>
-        <Text style={[st.num, fit && st.noLine]}>{ar(n)}</Text>
-        {tj && <View style={st.key}>{/* the meaning of the Tajweed colors, as under the printed page; with the page number between its halves, and the headphones tab on its left */}
-          {[TAJWEED.slice(0, 4), TAJWEED.slice(4)].map((half, i) => <View key={i} style={{ flexGrow: 1, flexBasis: i ? 0 : 50, flexDirection: 'row-reverse', flexWrap: 'wrap', alignContent: 'center' }}>{half.map(([t, day, night], j) => <View key={t} style={{ width: i && !j ? '100%' : '50%', flexDirection: 'row-reverse', alignItems: 'center', gap: 3 }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C === THEMES.dark ? night : day }} /><Text maxFontSizeMultiplier={1} style={{ fontSize: 10.5, lineHeight: 14, color: C.text }}>{whole(t)}</Text></View>)}</View>)}
-        </View>}
+        <Text style={[st.num, fit && st.noLine, tj && { opacity: 0 }]}>{ar(n)}</Text>
+        {tj && <><View style={st.key}>{/* the meaning of the Tajweed colors, as under the printed page, the headphones tab on its left; the page number, in the place kept above, moves over it */}
+          {TAJWEED.map(([t, day, night]) => <View key={t} style={{ width: '25%', flexDirection: 'row-reverse', alignItems: 'center', gap: 3 }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C === THEMES.dark ? night : day }} /><Text maxFontSizeMultiplier={1} style={{ fontSize: 10.5, lineHeight: 14, color: C.text }}>{whole(t)}</Text></View>)}
+        </View>
+        <View style={st.keyNum}><Text allowFontScaling={false} style={{ fontFamily: F, fontSize: 15, lineHeight: 37, color: C.onAccent, transform: [{ translateY: -5.5 }] }}>{ar(n)}</Text></View></>}
       </View>
     </View>
   );
@@ -1053,7 +1054,8 @@ function App() {
 const makeStyles = (C) => StyleSheet.create({
   page: { paddingHorizontal: 24, paddingVertical: 16 },
   pageFit: { paddingHorizontal: 6, paddingVertical: 4 },
-  key: { position: 'absolute', top: 9, bottom: 1, right: 2, left: 52, flexDirection: 'row-reverse', gap: 40, paddingHorizontal: 6, borderWidth: 1, borderColor: C.line, borderRadius: 8 },
+  key: { position: 'absolute', top: 16, bottom: -2, right: 2, left: 52, flexDirection: 'row-reverse', flexWrap: 'wrap', alignContent: 'center', paddingHorizontal: 6, borderWidth: 1, borderColor: C.line, borderRadius: 8 },
+  keyNum: { position: 'absolute', top: -6, height: 20, minWidth: 40, paddingHorizontal: 8, borderRadius: 11, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', backgroundColor: C.accent },
   noLine: { borderTopWidth: 0, borderBottomWidth: 0 },
   headTxt: { fontFamily: F, fontSize: 12, lineHeight: 20, color: C.title },
   surah: { fontFamily: F, textAlign: 'center', color: C.title },
