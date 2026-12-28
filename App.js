@@ -740,7 +740,7 @@ function App() {
           [['counter', onDone], ['mark', () => setMarkAt(cfg.last != null && pageOf(cfg.last) === pg ? cfg.last : START[pg])], ['menu-book', () => setModal('tafsir')], ['settings', () => setModal('settings')]]].map((g, gi) => (
           <View key={gi} style={{ flexDirection: 'row-reverse' }}>
             {g.map(([id, on]) => (
-              <Pressable key={id} ref={spot(id)} onPress={safe(on)} onLongPress={id === 'counter' && kp ? khWard : undefined} hitSlop={4} style={{ paddingHorizontal: 7 * k, paddingVertical: 4, alignItems: 'center' }}>
+              <Pressable key={id} ref={spot(id)} onPress={safe(on)} onLongPress={id === 'counter' && kp ? khWard : undefined} hitSlop={4} style={{ paddingHorizontal: width < 360 ? 3 : 7 * k, paddingVertical: 4, alignItems: 'center' }}>
                 {id === 'mark' ? <MaterialIcons name={marked ? 'bookmark' : 'bookmark-border'} size={24} color={marked ? C.red : C.accent} />
                   : <MaterialIcons name={id === 'counter' ? (readToday ? 'check-circle' : 'task-alt') : id} size={24} color={id === 'palette' && !cfg.tj ? C.btn2 : C.accent} />}
                 {id === 'counter' && <View style={st.badge}><Text style={st.badgeTxt} maxFontSizeMultiplier={1}>{ar((cfg.read?.[dayKey()] || []).length)}</Text></View>}
@@ -804,7 +804,7 @@ function App() {
       <Modal visible={modal === 'index'} onRequestClose={() => setModal(null)}>
         <SafeAreaProvider><SafeAreaView style={st.modal}>
           <View style={{ flexDirection: 'row-reverse', gap: 6, paddingHorizontal: 10 }}>
-            {[['s', 'السورة'], ['j', 'الجزء'], ['p', 'الصفحة'], ['m', 'العلامات المرجعية']].map(([id, t]) => <Btn key={id} t={t} one on={() => { setItab(id); setIq(''); }} style={{ flexGrow: 1, flexBasis: 'auto', paddingHorizontal: 8 }} sel={itab === id} />)}
+            {[['s', 'السورة'], ['j', 'الجزء'], ['p', 'الصفحة'], ['m', 'العلامات المرجعية']].map(([id, t]) => <Btn key={id} t={t} one on={() => { setItab(id); setIq(''); }} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 'auto', paddingHorizontal: width < 360 ? 4 : 8 }} sel={itab === id} />)}
           </View>
           {(itab === 's' || itab === 'p') && <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, padding: 12 }}>
             <TextInput key={itab} autoFocus={itab === 'p'} style={[st.input, { flex: 1, textAlign: 'right' }]} keyboardType={itab === 'p' ? 'numeric' : 'default'} placeholderTextColor={C.btn2}
