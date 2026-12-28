@@ -105,13 +105,14 @@ const SurahName = ({ s, h }) => { // h: the height of the line it takes in the p
 };
 // The ayah sign, in the place of the font's own (w em wide): its shape (the QCF V2 sign without its number,
 // scripts/ayah-sign.py) in green, the number in black. SIGN em wide, 1.15 em tall (smaller on pages 1-2, where its place is narrow); an inline view sits on the line.
+const HALF = [0.08, 0.08, 0.18, 0.23, 0.14, 0.17, 0.2, 0.22, 0.22, 0.17]; // half the width of each digit's ink, in em
 const SIGN = 0.926, SIGN_PIC = require('./assets/ayah-sign.png');
 const Sign = ({ a, w, fs, f = fs * Math.min(1, (0.85 * w) / SIGN), d = a > 99 ? 0.5 : a > 9 ? 0.66 : 0.8 }) => ( // d: the number's size; its digits drawn close together
   <View style={{ width: w * fs, height: 1.15 * f, alignItems: 'center', transform: [{ translateY: 0.575 * f - 0.29 * fs }] }}>
     <Image source={SIGN_PIC} style={{ width: SIGN * f, height: 1.15 * f, tintColor: C.accent }} />
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: -f, right: -f, alignItems: 'center', justifyContent: 'center' }}>{/* wider than the sign: the number never wraps; a tap beside the sign goes to the word there */}
-      <View style={{ flexDirection: 'row', direction: 'ltr', transform: [{ translateX: -0.11 * d * f }, { translateY: -0.2 * f }] }}>{/* one digit per box: close together, the same on every phone */}
-        {ar(a).split('').map((c, x) => <Text key={x} allowFontScaling={false} style={{ width: 0.4 * d * f, textAlign: 'center', fontFamily: F, fontWeight: 'bold', fontSize: d * f, lineHeight: f, color: C.text, includeFontPadding: false }}>{c}</Text>)}
+      <View style={{ flexDirection: 'row', direction: 'ltr', transform: [{ translateX: ((HALF[a.toString()[0]] - HALF[a % 10]) / 2) * d * f }, { translateY: (0.02 - 0.366 * d) * f }] }}>{/* the ink of the number (its digits stand 0.366 em below the middle of their line) in the middle of the opening. One digit per box, wider than it, the boxes over each other: close together, the same on every phone */}
+        {ar(a).split('').map((c, x) => <Text key={x} allowFontScaling={false} style={{ width: 0.7 * d * f, marginHorizontal: -0.15 * d * f, textAlign: 'center', fontFamily: F, fontWeight: 'bold', fontSize: d * f, lineHeight: 2.45 * d * f, color: C.text, includeFontPadding: false }}>{c}</Text>)}
       </View>
     </View>
   </View>);
