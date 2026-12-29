@@ -108,8 +108,8 @@ const HALF = [0.08, 0.08, 0.18, 0.23, 0.14, 0.17, 0.2, 0.22, 0.22, 0.17]; // hal
 const SIGN = 0.926, SIGN_PIC = require('./assets/ayah-sign.png');
 const Sign = ({ a, w, fs, f = fs * Math.min(1, (0.85 * w) / SIGN), d = a > 99 ? 0.5 : a > 9 ? 0.66 : 0.8 }) => ( // d: the number's size; its digits drawn close together
   <View style={{ width: w * fs, height: 1.15 * f, alignItems: 'center', transform: [{ translateY: 0.575 * f - 0.29 * fs }] }}>
-    <Image source={SIGN_PIC} style={{ width: SIGN * f, height: 1.15 * f, tintColor: C.accent }} />
-    <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: -f, right: -f, alignItems: 'center', justifyContent: 'center' }}>{/* wider than the sign: the number never wraps; a tap beside the sign goes to the word there */}
+    <Image source={SIGN_PIC} resizeMode="stretch" style={{ width: SIGN * f, height: 1.15 * f, tintColor: C.accent }} />
+    <View pointerEvents="none" style={{ position: 'absolute', top: -0.45 * f, bottom: -0.45 * f, left: -f, right: -f, alignItems: 'center', justifyContent: 'center' }}>{/* larger than the sign: the number never wraps, nor is it cut off (Android makes a text no taller than the view it is in); a tap beside the sign goes to the word there */}
       <View style={{ flexDirection: 'row', direction: 'ltr', transform: [{ translateX: ((HALF[a.toString()[0]] - HALF[a % 10]) / 2) * d * f }, { translateY: (0.02 - 0.366 * d) * f }] }}>{/* the ink of the number (its digits stand 0.366 em below the middle of their line) in the middle of the opening. One digit per box, wider than it, the boxes over each other: close together, the same on every phone */}
         {ar(a).split('').map((c, x) => <Text key={x} allowFontScaling={false} style={{ width: 0.7 * d * f, marginHorizontal: -0.15 * d * f, textAlign: 'center', fontFamily: F, fontWeight: 'bold', fontSize: d * f, lineHeight: 2.45 * d * f, color: C.text, includeFontPadding: false }}>{c}</Text>)}
       </View>
@@ -329,7 +329,7 @@ function Page({ lines, n, width, height, fit, cur, onAyah, onShare }) {
           {TAJWEED.map(([t, day, night]) => <View key={t} style={{ width: '25%', flexDirection: 'row-reverse', alignItems: 'center', gap: 3 }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C === THEMES.dark ? night : day }} /><Text maxFontSizeMultiplier={1} style={{ fontSize: 10.5, lineHeight: 14, color: C.text }}>{whole(t)}</Text></View>)}
         </View>
-        <View style={st.keyNum}><Text allowFontScaling={false} style={{ fontFamily: F, fontSize: 15, lineHeight: 37, color: C.onAccent, transform: [{ translateY: -5.5 }] }}>{ar(n)}</Text></View></>}
+        <View style={st.keyNum}><Text allowFontScaling={false} style={{ fontFamily: F, fontSize: 15, lineHeight: 37, height: 37, color: C.onAccent, transform: [{ translateY: -5.5 }] }}>{ar(n)}</Text></View></>}
       </View>
     </View>
   );
