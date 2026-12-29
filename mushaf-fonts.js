@@ -39,6 +39,7 @@ export function loadPageFont(key) {
   return (pending[key] ||= (async () => {
     const bold = (b) => bolden(b, 0.15, 1.3), paint = (b) => tint(b, Q.c1[n - 1], colors(x === 'd')); // 1.3: the letters are drawn taller, as in the mushaf page chosen for the style
     const save = async (name, bytes) => { const d = dir(), part = new File(d, name + '.part'); if (part.exists) part.delete(); await part.write(bytes); await part.move(new File(d, name)); return new File(d, name); };
+    if (n > 1 && Q.v1[n - 1].includes('b')) await loadPageFont(`qcf1${x}p1`).catch(() => {}); // the basmala is written as in al-Fatiha
     let src;
     if (Platform.OS === 'web') { const b = bold(new Uint8Array(await (await fetch(url(n))).arrayBuffer())); src = URL.createObjectURL(new Blob([x ? paint(b) : b])); } else {
       const raw = await fetchFont(n); let f = raw;
