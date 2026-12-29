@@ -140,7 +140,9 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
       {failed && <Pressable onPress={() => setRound(round + 1)} style={{ alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 4, borderRadius: 12, backgroundColor: C.accent }}><Text style={{ color: C.onAccent, fontSize: 12, fontWeight: 'bold' }}>إعادة المحاولة</Text></Pressable>}
       {!ready && <FlowText lines={flow} cur={cur} onAyah={onAyah} onShare={onShare} />}
       {ready && fs > 0 && lines.map((l, i) => {
-        if (l === 'b') return <Text key={i} allowFontScaling={false} numberOfLines={1} style={[st.qline, { fontSize: fs * 0.85, fontWeight: 'bold', textAlign: 'center' }]}>{BASMALA}</Text>;
+        if (l === 'b') return fontReady(name.replace(/\d+$/, 1)) // drawn as in al-Fatiha (page 1's font, whose letters are smaller); in plain letters while that font cannot be fetched
+          ? <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name.replace(/\d+$/, 1), fontSize: fs * (first ? 1 : 1.2), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingVertical: fs * 0.5, marginVertical: -fs * 0.5 }}>{Q.v1[0][1][0][1]}</Text>
+          : <Text key={i} allowFontScaling={false} numberOfLines={1} style={[st.qline, { fontSize: fs * 0.85, fontWeight: 'bold', textAlign: 'center' }]}>{BASMALA}</Text>;
         if (typeof l === 'string') return <SurahName key={i} s={+l.slice(1)} h={fs * 1.6} />;
         return (
           <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: size(i), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingTop: fs * 0.75, paddingBottom: fs * 0.65, marginTop: -fs * 0.75, marginBottom: -fs * 0.65, marginHorizontal: -0.42 * fs, maxWidth: box.w + 0.84 * fs, zIndex: lines.length - i }}>{/* the box is larger than the line, which stays where it is: a mark or letter past the edge of its box is cut off (the tallest is 2.9 em). zIndex: a tap where two boxes overlap goes to the upper line, whose letters are there */}
