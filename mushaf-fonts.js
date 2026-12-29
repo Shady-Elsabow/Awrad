@@ -18,7 +18,7 @@ export const fontName = (n, x = look) => `qcf1${x}p${n}`;
 // The key of the Tajweed colors: [rule, day color: the printed Tajweed mushaf's (Dar al-Maarifa), night color: the same, lighter; its number in quran.json's c1]
 export const TAJWEED = [['مد لازم', '#B0026B', '#D93A95', 3], ['مد واجب', '#EC018E', '#FF85CC', 9], ['مد جائز', '#FA7F1F', '#FF9340', 4],
   ['مد طبيعي', '#FDB614', '#FFC83D', 5], ['غنة وإخفاء', '#03A74C', '#2FC46F', 6], ['تفخيم', '#03709B', '#3E93C9', 7], ['قلقلة', '#04AEEE', '#4FD2FF', 8]];
-const colors = (night) => Array.from({ length: 10 }, (_, i) => TAJWEED.find((x) => x[3] === i)?.[night ? 2 : 1] || '#000000');
+const colors = (night) => Array.from({ length: 10 }, (_, i) => TAJWEED.find((x) => x[3] === i)?.[night ? 2 : 1] || (night ? '#E0E0E0' : '#212427')) // the rest: the text color;
 export const fontReady = (name) => Font.isLoaded(name);
 
 async function fetchFont(n) { // returns the local file, downloading it first if needed (via a .part file, so a broken download is never used)
