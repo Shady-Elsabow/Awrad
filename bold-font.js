@@ -67,7 +67,7 @@ export function bolden(b, k = 1, h = 1) { // Uint8Array -> Uint8Array
 
 // Tajweed colors: a font out of bolden with some of its letters painted. words: quran.json's c1, made once from the QCF V4 Tajweed fonts and checked
 // by eye (no script makes it again: keep it when quran.json is rebuilt), a string for each
-// colored word, its character then one mark per contour: a digit, its color (0: that of the text), or (...) for a contour that joins letters of
+// colored word, its character then one mark per contour: a digit, its color (0: that of the text, not left to the phone: Android draws it black, also at night), or (...) for a contour that joins letters of
 // several colors: the points where it is cut, in order, each two characters (its segment and 1/64 of it) and one for the piece that starts there
 // (8 x its number + its color). colors: 10 hex colors. Every color of a word becomes a glyph, stacked by a COLR table.
 const at = ([a, c, b], t) => [0, 1].map((k) => (c ? (1 - t) ** 2 * a[k] + 2 * t * (1 - t) * c[k] + t * t * b[k] : a[k] + (b[k] - a[k]) * t));
@@ -103,7 +103,7 @@ export function tint(b, words, colors) { // Uint8Array -> Uint8Array
     for (const [color, cs] of list) {
       const all = cs.flat(), X = all.map((p) => p[0]), Y = all.map((p) => p[1]), x0 = Math.min(...X); let e = -1;
       const d = [w16(cs.length, x0, Math.min(...Y), Math.max(...X), Math.max(...Y)), ...cs.map((c) => w16(e += c.length)), [0, 0], all.map((p) => p[2]), ...[X, Y].map((A) => A.flatMap((x, i) => w16(x - (i ? A[i - 1] : 0))))].flat(); while (d.length & 3) d.push(0);
-      layers.push([n + extra.length, +color || 65535]); extra.push([d, u(M + 4 * Math.min(g, m - 1)), x0]);
+      layers.push([n + extra.length, +color]); extra.push([d, u(M + 4 * Math.min(g, m - 1)), x0]);
     }
   }
   base.sort((a, c) => a[0] - c[0]);
