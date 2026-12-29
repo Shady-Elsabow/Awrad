@@ -103,12 +103,12 @@ const SurahName = ({ s, h }) => { // h: the height of the line it takes in the p
     </ImageBackground>
   );
 };
-// The ayah sign, in the place of the font's own (w em wide): its shape (the QCF V2 sign without its number,
-// scripts/ayah-sign.py) in green, the number in black. SIGN em wide, 1.15 em tall (smaller on pages 1-2, where its place is narrow); an inline view sits on the line.
+// The ayah sign, in the place of the font's own (w em wide, the sign x em right of its middle: scripts/spread.py): its shape (the QCF V2 sign without its number,
+// scripts/ayah-sign.py) in green, the number in black. SIGN em wide, 1.15 em tall (em: f); an inline view sits on the line.
 const HALF = [0.08, 0.08, 0.18, 0.23, 0.14, 0.17, 0.2, 0.22, 0.22, 0.17]; // half the width of each digit's ink, in em
 const SIGN = 0.926, SIGN_PIC = require('./assets/ayah-sign.png');
-const Sign = ({ a, w, fs, f = fs * Math.min(1, (0.85 * w) / SIGN), d = a > 99 ? 0.5 : a > 9 ? 0.66 : 0.8 }) => ( // d: the number's size; its digits drawn close together
-  <View style={{ width: w * fs, height: 1.15 * f, alignItems: 'center', transform: [{ translateY: 0.575 * f - 0.29 * fs }] }}>
+const Sign = ({ a, w, x, fs, f, d = a > 99 ? 0.5 : a > 9 ? 0.66 : 0.8 }) => ( // d: the number's size; its digits drawn close together
+  <View style={{ width: w * fs, height: 1.15 * f, alignItems: 'center', transform: [{ translateX: x * fs }, { translateY: 0.575 * f - 0.29 * fs }] }}>
     <Image source={SIGN_PIC} resizeMode="stretch" style={{ width: SIGN * f, height: 1.15 * f, tintColor: C.accent }} />
     <View pointerEvents="none" style={{ position: 'absolute', top: -0.45 * f, bottom: -0.45 * f, left: -f, right: -f, alignItems: 'center', justifyContent: 'center' }}>{/* larger than the sign: the number never wraps, nor is it cut off (Android makes a text no taller than the view it is in); a tap beside the sign goes to the word there */}
       <View style={{ flexDirection: 'row', direction: 'ltr', transform: [{ translateX: ((HALF[a.toString()[0]] - HALF[a % 10]) / 2) * d * f }, { translateY: (0.02 - 0.366 * d) * f }] }}>{/* the ink of the number (its digits stand 0.366 em below the middle of their line) in the middle of the opening. One digit per box, wider than it, the boxes over each other: close together, the same on every phone */}
@@ -117,10 +117,10 @@ const Sign = ({ a, w, fs, f = fs * Math.min(1, (0.85 * w) / SIGN), d = a > 99 ? 
     </View>
   </View>);
 function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { // shot: drawn for the shared picture
-  const want = fontName(n), [name, setName] = useState(want); // turning the colors on or off: the page stays as it is until the other font is ready
+  const want = fontName(n), [name, setName] = useState(!fontReady(want) && fontReady(fontName(n, '')) ? fontName(n, '') : want); // turning the colors on or off: the page stays as it is until the other font is ready
   if (name !== want && fontReady(want)) setName(want);
   const lines = Q.v1[n - 1], ready = fontReady(name);
-  const [box, setBox] = useState(null);
+  const [box, setBox] = useState(null), win = useWindowDimensions();
   const [failed, setFailed] = useState(false);
   const [round, setRound] = useState(0); // bumped by the "retry" button
   const [, redraw] = useState(0);
@@ -131,8 +131,9 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
     return () => { live = false; clearTimeout(t); };
   }, [round, want]);
   const first = n <= 2; // pages 1-2: short centered lines
-  const widths = Q.w1[n - 1], avail = box ? box.w * 0.99 : 0;
-  const fs = box ? Math.min(avail / median(widths), box.h / 15 / (first ? 1.25 : 1.9)) : 0; // lines 1.9 em apart, as on the page chosen for the style, which leaves margins on most phones; a rare longer line shrinks a little.
+  const widths = Q.w1[n - 1], avail = box ? box.w * 0.95 : 0;
+  const base = box ? Math.min(avail / (first ? 15 : median(widths)), (first ? (0.7 * win.height * box.w) / win.width : box.h) / 15 / 1.45) : 0; // the lines fill the width, unless they would be less than 1.45 em apart (as in print); a rare longer line shrinks a little
+  const fs = first ? base * 1.2 : base, lh = base * (first ? 1.7 : 1.4), tall = base * (first ? 2.1 : 2.25); // pages 1-2: their fonts' letters are smaller: made the same size as on the other pages, whatever room the bars leave
   const size = (i) => Math.min(fs, avail / widths[i]);
   useEffect(() => { if (ready && fs > 0) onDrawn?.(); }, [ready, fs > 0]);
   return (
@@ -141,13 +142,11 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
       {failed && <Pressable onPress={() => setRound(round + 1)} style={{ alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 4, borderRadius: 12, backgroundColor: C.accent }}><Text style={{ color: C.onAccent, fontSize: 12, fontWeight: 'bold' }}>إعادة المحاولة</Text></Pressable>}
       {!ready && <FlowText lines={flow} cur={cur} onAyah={onAyah} onShare={onShare} />}
       {ready && fs > 0 && lines.map((l, i) => {
-        if (l === 'b') return fontReady(name.replace(/\d+$/, 1)) // drawn as in al-Fatiha (page 1's font, whose letters are smaller); in plain letters while that font cannot be fetched
-          ? <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name.replace(/\d+$/, 1), fontSize: fs * (first ? 1 : 1.2), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingVertical: fs * 0.5, marginVertical: -fs * 0.5 }}>{Q.v1[0][1][0][1]}</Text>
-          : <Text key={i} allowFontScaling={false} numberOfLines={1} style={[st.qline, { fontSize: fs * 0.85, fontWeight: 'bold', textAlign: 'center' }]}>{BASMALA}</Text>;
-        if (typeof l === 'string') return <SurahName key={i} s={+l.slice(1)} h={fs * 1.6} />;
+        if (l === 'b') { const f = name.replace(/\d+$/, 1); return <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: fontReady(f) ? f : 'qcf1p1', fontSize: base * 1.2, lineHeight: tall, marginVertical: (lh - tall) / 2, textAlign: 'center', color: C.text }}>{Q.v1[0][1][0][1]}</Text>; } // drawn as in al-Fatiha
+        if (typeof l === 'string') return <SurahName key={i} s={+l.slice(1)} h={base * 1.6} />;
         return (
-          <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: size(i), lineHeight: fs * 1.6, textAlign: 'center', color: C.text, paddingTop: fs * 0.75, paddingBottom: fs * 0.65, marginTop: -fs * 0.75, marginBottom: -fs * 0.65, marginHorizontal: -0.42 * fs, maxWidth: box.w + 0.84 * fs, zIndex: lines.length - i }}>{/* the box is larger than the line, which stays where it is: a mark or letter past the edge of its box is cut off (the tallest is 2.9 em). zIndex: a tap where two boxes overlap goes to the upper line, whose letters are there */}
-            {l.map(([k, t, w], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{t}{!!w && <Sign a={ALL[k].a} w={w} fs={size(i)} />}</Text>)}
+          <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: name, fontSize: size(i), lineHeight: tall, marginVertical: (lh - tall) / 2, textAlign: 'center', color: C.text, marginHorizontal: -0.42 * fs, maxWidth: box.w + 0.84 * fs, zIndex: lines.length - i }}>{/* the line is tall enough for every mark and letter (the highest reach 1.37 em above the letters' foot and 0.74 below it), as Android cuts off what is outside it, and lies over the next ones. zIndex: a tap where two boxes overlap goes to the upper line, whose letters are there */}
+            {l.map(([k, t, w, x], j) => <Text key={j} onPress={() => onAyah(k)} onLongPress={() => onShare(k)} style={k === cur && st.hl}>{t}{!!w && <Sign a={ALL[k].a} w={w} x={x} fs={size(i)} f={first ? base : size(i)} />}</Text>)}
           </Text>
         );
       })}
@@ -424,7 +423,8 @@ function Tour({ step, setStep, spots, onDone }) {
 export default function Root() { return <Recover><App /></Recover>; }
 
 function App() {
-  const [loaded] = useFonts({ AmiriQuran_400Regular, Hafs: require('./assets/fonts/UthmanicHafs.ttf'), SuraNames: require('./assets/fonts/sura_names.ttf') }); // SuraNames: calligraphic surah names (King Fahd Complex, via quran.com): U+E000 is «سورة», U+E001 «الفاتحة» … U+E114 «الناس» (the surah number read as hex)
+  const [loaded] = useFonts({ AmiriQuran_400Regular, Hafs: require('./assets/fonts/UthmanicHafs.ttf'), SuraNames: require('./assets/fonts/sura_names.ttf'), qcf1p1: require('./assets/fonts/qcf1p1.ttf') }); // qcf1p1: al-Fatiha and the basmalas, at once and always the same size (scripts/page1-font.mjs).
+  // SuraNames: calligraphic surah names (King Fahd Complex, via quran.com): U+E000 is «سورة», U+E001 «الفاتحة» … U+E114 «الناس» (the surah number read as hex)
   const { width, height: winH } = useWindowDimensions();
   const k = Math.min(1, width / 412); // narrow screens: the bars' icons, labels and gaps scale down with the width
   const pb = [st.pbtn, { paddingHorizontal: 9 * k }];
@@ -623,7 +623,7 @@ function App() {
       .finally(() => { running.current = null; setQueue((q) => (ok ? q.filter((x) => x !== f) : [...q])); }); // paused: already out of the queue
   }, [queue]);
   useKeepAwake(); // the screen stays on while the app is open, as with a printed mushaf in hand
-  const wifi = Network.useNetworkState().type === Network.NetworkStateType.WIFI, auto = useRef(false), offKey = 'offline1light';
+  const wifi = Network.useNetworkState().type === Network.NetworkStateType.WIFI, auto = useRef(false), offKey = 'offline1wide';
   useEffect(() => { // the whole mushaf downloads by itself on Wi-Fi, and an automatic download stops off it
     if (!loaded) return;
     if (!wifi) { if (auto.current) fcancel.current = true; return; }

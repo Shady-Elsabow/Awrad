@@ -31,8 +31,10 @@ const grow = ({ X, Y }, side, s) => { // each point moves s along the bisector o
   return { X: nx, Y: ny };
 };
 
-// k: how much of the 1/32 em; h: how many times taller the letters become.
-export function bolden(b, k = 1, h = 1) { // Uint8Array -> Uint8Array
+const glyphOf = (u, s) => (c) => { const z = u(s + 6); for (let i = 0; i < z; i += 2) if (c <= u(s + 14 + i)) { const f = u(s + 16 + z + i), r = s + 16 + 3 * z + i, d = u(s + 16 + 2 * z + i); return ((u(r) ? u(r + u(r) + 2 * (c - f)) : c) + d) & 65535; } }; // from the character map at s
+
+// k: how much of the 1/32 em; h: how many times taller the letters become; gaps: em added before each of these characters.
+export function bolden(b, k = 1, h = 1, gaps = {}) { // Uint8Array -> Uint8Array
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength), T = {}, count = v.getUint16(4);
   for (let i = 0; i < count; i++) { const r = 12 + 16 * i; T[String.fromCharCode(...b.subarray(r, r + 4))] = { r, o: v.getUint32(r + 8), n: v.getUint32(r + 12) }; }
   const G = T.glyf.o, long = v.getInt16(T.head.o + 50), glyphs = v.getUint16(T.maxp.o + 4), metrics = v.getUint16(T.hhea.o + 34), s = (k * v.getUint16(T.head.o + 18)) / 64, m = Math.ceil(s);
@@ -58,12 +60,20 @@ export function bolden(b, k = 1, h = 1) { // Uint8Array -> Uint8Array
     p = (p + 3) & ~3;
   }
   lv.setUint32(4 * glyphs, p);
+  const gid = glyphOf((o) => v.getUint16(o), T.cmap.o + v.getUint32(T.cmap.o + 8)), em = v.getUint16(T.head.o + 18);
+  for (const [c, x] of Object.entries(gaps)) { const o = 4 * gid(c.charCodeAt(0)), a = sv.getUint16(o); if (a >= 0.3 * em) sv.setUint16(o, a + Math.round(x * em)); } // the narrower ones are pause marks, over the word before
   const N = { glyf: out.subarray(0, p), loca, hmtx: side }, all = Object.entries(T).map(([k, t]) => [t.r, N[k] || b.slice(t.o, t.o + t.n), k]); // the file again, table by table
   const file = new Uint8Array(all.reduce((a, [, d]) => a + ((d.length + 3) & ~3), 12 + 16 * count)), fv = new DataView(file.buffer); file.set(b.subarray(0, 12 + 16 * count));
   let z = 12 + 16 * count;
   for (const [r, d, k] of all) { file.set(d, z); fv.setUint32(r + 8, z); fv.setUint32(r + 12, d.length); if (k === 'head') fv.setInt16(z + 50, 1); if (k === 'hhea') { const e = v.getUint16(T.head.o + 18); fv.setInt16(z + 4, 1.24 * e); fv.setInt16(z + 6, -0.67 * e); } z += (d.length + 3) & ~3; }
   return file;
 }
+
+// The style of the mushaf pages: the letters a little taller, the words of page n set apart (scripts/spread.py).
+export const restyle = (b, n, Q) => {
+  const gaps = {}; Q.v1[n - 1].forEach((l, i) => Array.isArray(l) && l.forEach(([, t]) => [...t].slice(1).forEach((c) => { gaps[c] = Q.g1[n - 1][i]; })));
+  return bolden(b, 0, 1.1, gaps);
+};
 
 // Tajweed colors: a font out of bolden with some of its letters painted. words: quran.json's c1, made once from the QCF V4 Tajweed fonts and checked
 // by eye (no script makes it again: keep it when quran.json is rebuilt), a string for each
@@ -76,9 +86,9 @@ const sub = (s, t, u) => { const p = at(s, t), q = at(s, u), c = s[1]; return [p
 export function tint(b, words, colors) { // Uint8Array -> Uint8Array
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength), u = (o) => v.getUint16(o), T = {};
   for (let i = 0; i < u(4); i++) { const r = 12 + 16 * i, o = v.getUint32(r + 8); T[String.fromCharCode(...b.subarray(r, r + 4))] = b.subarray(o, o + v.getUint32(r + 12)); }
-  const G = T.glyf.byteOffset - b.byteOffset, L = T.loca.byteOffset - b.byteOffset, M = T.hmtx.byteOffset - b.byteOffset, n = u(T.maxp.byteOffset - b.byteOffset + 4), s = T.cmap.byteOffset - b.byteOffset + v.getUint32(T.cmap.byteOffset - b.byteOffset + 8), z = u(s + 6);
+  const G = T.glyf.byteOffset - b.byteOffset, L = T.loca.byteOffset - b.byteOffset, M = T.hmtx.byteOffset - b.byteOffset, n = u(T.maxp.byteOffset - b.byteOffset + 4), s = T.cmap.byteOffset - b.byteOffset + v.getUint32(T.cmap.byteOffset - b.byteOffset + 8);
   const m = u(T.hhea.byteOffset - b.byteOffset + 34); T.hmtx = new Uint8Array(Array.from({ length: n }, (_, i) => [...b.subarray(M + 4 * Math.min(i, m - 1), M + 4 * Math.min(i, m - 1) + 2), ...b.subarray(i < m ? M + 4 * i + 2 : M + 2 * m + 2 * i, (i < m ? M + 4 * i + 2 : M + 2 * m + 2 * i) + 2)]).flat()); // each glyph its own
-  const gid = (c) => { for (let i = 0; i < z; i += 2) if (c <= u(s + 14 + i)) { const f = u(s + 16 + z + i), r = s + 16 + 3 * z + i, d = u(s + 16 + 2 * z + i); return ((u(r) ? u(r + u(r) + 2 * (c - f)) : c) + d) & 65535; } };
+  const gid = glyphOf(u, s);
   const base = [], layers = [], extra = [], w16 = (...a) => a.flatMap((x) => [(x >> 8) & 255, x & 255]), w32 = (x) => w16(x >>> 16, x & 65535);
   for (const w of words) {
     const g = gid(w.charCodeAt(0)); let o = G + v.getUint32(L + 4 * g), q = 1, first = 0; const nc = u(o), ends = Array.from({ length: nc }, (_, i) => u(o + 10 + 2 * i)), N = ends[nc - 1] + 1, on = [], XY = [[], []], by = {};
