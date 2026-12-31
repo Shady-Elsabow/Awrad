@@ -33,11 +33,11 @@ const grow = ({ X, Y }, side, s) => { // each point moves s along the bisector o
 
 const glyphOf = (u, s) => (c) => { const z = u(s + 6); for (let i = 0; i < z; i += 2) if (c <= u(s + 14 + i)) { const f = u(s + 16 + z + i), r = s + 16 + 3 * z + i, d = u(s + 16 + 2 * z + i); return ((u(r) ? u(r + u(r) + 2 * (c - f)) : c) + d) & 65535; } }; // from the character map at s
 
-// k: how much of the 1/32 em; h: how many times taller the letters become; gaps: em added before each of these characters.
+// k: how much of the 1/32 em (below 0: thinner); h: how many times taller the letters become; gaps: em added before each of these characters.
 export function bolden(b, k = 1, h = 1, gaps = {}) { // Uint8Array -> Uint8Array
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength), T = {}, count = v.getUint16(4);
   for (let i = 0; i < count; i++) { const r = 12 + 16 * i; T[String.fromCharCode(...b.subarray(r, r + 4))] = { r, o: v.getUint32(r + 8), n: v.getUint32(r + 12) }; }
-  const G = T.glyf.o, long = v.getInt16(T.head.o + 50), glyphs = v.getUint16(T.maxp.o + 4), metrics = v.getUint16(T.hhea.o + 34), s = (k * v.getUint16(T.head.o + 18)) / 64, m = Math.ceil(s);
+  const G = T.glyf.o, long = v.getInt16(T.head.o + 50), glyphs = v.getUint16(T.maxp.o + 4), metrics = v.getUint16(T.hhea.o + 34), s = (k * v.getUint16(T.head.o + 18)) / 64, m = Math.max(0, Math.ceil(s));
   const loc = (i) => (long ? v.getUint32(T.loca.o + 4 * i) : 2 * v.getUint16(T.loca.o + 2 * i)), loca = new Uint8Array(4 * (glyphs + 1)), lv = new DataView(loca.buffer);
   const out = new Uint8Array(T.glyf.n * 2 + 1024), w = new DataView(out.buffer), side = b.slice(T.hmtx.o, T.hmtx.o + T.hmtx.n), sv = new DataView(side.buffer);
   let p = 0;
@@ -69,10 +69,10 @@ export function bolden(b, k = 1, h = 1, gaps = {}) { // Uint8Array -> Uint8Array
   return file;
 }
 
-// The style of the mushaf pages: the letters a little taller, the words of page n set apart (scripts/spread.py).
+// The style of the mushaf pages: the letters a little taller and as bold as page 6's (scripts/weight.py), the words of page n set apart (scripts/spread.py).
 export const restyle = (b, n, Q) => {
   const gaps = {}; Q.v1[n - 1].forEach((l, i) => Array.isArray(l) && l.forEach(([, t]) => [...t].slice(1).forEach((c) => { gaps[c] = Q.g1[n - 1][i]; })));
-  return bolden(b, 0, 1.1, gaps);
+  return bolden(b, Q.k1[n - 1] / 100, 1.1, gaps);
 };
 
 // Tajweed colors: a font out of bolden with some of its letters painted. words: quran.json's c1, made once from the QCF V4 Tajweed fonts and checked
