@@ -1,5 +1,5 @@
 // The mushaf page fonts (KFGQPC "QCF V1", the 1405H print, one font per page, ~90 MB in total) are not bundled: each page's font is
-// downloaded from the Quran.com CDN the first time the page is opened and kept on the device (documents/qcf1even). The first time it
+// downloaded from the Quran.com CDN the first time the page is opened and kept on the device (documents/qcf1size). The first time it
 // is shown its letters are made taller and its words set apart (bold-font.js) and the new file (p<n>b.ttf) takes its place.
 import * as Font from 'expo-font';
 import { Platform } from 'react-native';
@@ -11,9 +11,9 @@ import Q from './quran.json';
 let look = ''; // '' plain | 't' Tajweed colors | 'd' the same at night
 export let ahead = false; // the reader uses the Tajweed button: its fonts are made ready ahead, so that the colors come at once
 export const setFontSet = (tajweed, night, used) => { look = tajweed ? (night ? 'd' : 't') : ''; ahead = used && (night ? 'd' : 't'); };
-const dir = () => new Directory(Paths.document, 'qcf1even');
+const dir = () => new Directory(Paths.document, 'qcf1size');
 const pending = {};
-if (Platform.OS !== 'web') for (const x of ['qcf1', 'qcf2', 'qcf4', 'qcf4tall', 'qcf4both', 'qcf1tall', 'qcf1light', 'qcf1wide']) try { const old = new Directory(Paths.document, x); if (old.exists) old.delete(); } catch (e) { console.warn(e); } // the fonts in the styles used before
+if (Platform.OS !== 'web') for (const x of ['qcf1', 'qcf2', 'qcf4', 'qcf4tall', 'qcf4both', 'qcf1tall', 'qcf1light', 'qcf1wide', 'qcf1even']) try { const old = new Directory(Paths.document, x); if (old.exists) old.delete(); } catch (e) { console.warn(e); } // the fonts in the styles used before
 export const fontName = (n, x = look) => `qcf1${x}p${n}`;
 // The key of the Tajweed colors: [rule, day color: the printed Tajweed mushaf's (Dar al-Maarifa), night color: the same, lighter; its number in quran.json's c1]
 export const TAJWEED = [['مد لازم', '#B0026B', '#D93A95', 3], ['مد واجب', '#EC018E', '#FF85CC', 9], ['مد جائز', '#FA7F1F', '#FF9340', 4],

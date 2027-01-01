@@ -33,26 +33,29 @@ const grow = ({ X, Y }, side, s) => { // each point moves s along the bisector o
 
 const glyphOf = (u, s) => (c) => { const z = u(s + 6); for (let i = 0; i < z; i += 2) if (c <= u(s + 14 + i)) { const f = u(s + 16 + z + i), r = s + 16 + 3 * z + i, d = u(s + 16 + 2 * z + i); return ((u(r) ? u(r + u(r) + 2 * (c - f)) : c) + d) & 65535; } }; // from the character map at s
 
-// k: how much of the 1/32 em (below 0: thinner); h: how many times taller the letters become; gaps: em added before each of these characters.
-export function bolden(b, k = 1, h = 1, gaps = {}) { // Uint8Array -> Uint8Array
+// k: how much of the 1/32 em (below 0: thinner); h: how many times taller the letters become; fit: { character: [em added before it, how many
+// times wider, how many times taller than that] }.
+export function bolden(b, k = 1, h = 1, fit = {}) { // Uint8Array -> Uint8Array
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength), T = {}, count = v.getUint16(4);
   for (let i = 0; i < count; i++) { const r = 12 + 16 * i; T[String.fromCharCode(...b.subarray(r, r + 4))] = { r, o: v.getUint32(r + 8), n: v.getUint32(r + 12) }; }
   const G = T.glyf.o, long = v.getInt16(T.head.o + 50), glyphs = v.getUint16(T.maxp.o + 4), metrics = v.getUint16(T.hhea.o + 34), s = (k * v.getUint16(T.head.o + 18)) / 64, m = Math.max(0, Math.ceil(s));
   const loc = (i) => (long ? v.getUint32(T.loca.o + 4 * i) : 2 * v.getUint16(T.loca.o + 2 * i)), loca = new Uint8Array(4 * (glyphs + 1)), lv = new DataView(loca.buffer);
   const out = new Uint8Array(T.glyf.n * 2 + 1024), w = new DataView(out.buffer), side = b.slice(T.hmtx.o, T.hmtx.o + T.hmtx.n), sv = new DataView(side.buffer);
+  const gid = glyphOf((o) => v.getUint16(o), T.cmap.o + v.getUint32(T.cmap.o + 8)), size = {}; for (const c in fit) size[gid(c.charCodeAt(0))] = fit[c];
   let p = 0;
   for (let g = 0; g < glyphs; g++) {
+    const [, wide = 1, high = 1] = size[g] || [], by = [wide, h * high];
     lv.setUint32(4 * g, p);
     let o = G + loc(g); const stop = G + loc(g + 1); if (o === stop) continue;
     const nc = v.getInt16(o);
     if (nc < 0) { out.set(b.subarray(o, stop), p); p += (stop - o + 3) & ~3; continue; } // made of other glyphs
     const ends = Array.from({ length: nc }, (_, i) => v.getUint16(o + 10 + 2 * i)), n = nc ? ends[nc - 1] + 1 : 0, flags = [], XY = [[], []];
-    [-m, -m, m, m].forEach((e, i) => w.setInt16(p + 2 + 2 * i, Math.round(v.getInt16(o + 2 + 2 * i) * (i % 2 ? h : 1)) + e)); w.setInt16(p, nc);
-    const lsb = g < metrics ? 4 * g + 2 : 4 * metrics + 2 * (g - metrics); sv.setInt16(lsb, sv.getInt16(lsb) - m); // the box grew: same place
+    [-m, -m, m, m].forEach((e, i) => w.setInt16(p + 2 + 2 * i, Math.round(v.getInt16(o + 2 + 2 * i) * by[i % 2]) + e)); w.setInt16(p, nc);
+    const lsb = g < metrics ? 4 * g + 2 : 4 * metrics + 2 * (g - metrics); sv.setInt16(lsb, Math.round(sv.getInt16(lsb) * wide) - m); // the box grew: same place
     ends.forEach((e, i) => w.setUint16(p + 10 + 2 * i, e)); p += 10 + 2 * nc; w.setUint16(p, 0); p += 2; // no hinting code
     o += 10 + 2 * nc; o += 2 + v.getUint16(o);
     while (flags.length < n) { const f = b[o++]; flags.push(f); if (f & 8) for (let r = b[o++]; r; r--) flags.push(f); }
-    XY.forEach((A, k) => { let z = 0; for (const f of flags) { if (f & (2 << k)) z += f & (16 << k) ? b[o++] : -b[o++]; else if (!(f & (16 << k))) { z += v.getInt16(o); o += 2; } A.push(Math.round(z * (k ? h : 1))); } });
+    XY.forEach((A, k) => { let z = 0; for (const f of flags) { if (f & (2 << k)) z += f & (16 << k) ? b[o++] : -b[o++]; else if (!(f & (16 << k))) { z += v.getInt16(o); o += 2; } A.push(Math.round(z * by[k])); } });
     const cs = ends.map((e, i) => { const a = i ? ends[i - 1] + 1 : 0; const X = XY[0].slice(a, e + 1), Y = XY[1].slice(a, e + 1); return { X, Y, box: [Math.min(...Y), Math.max(...Y), Math.min(...X), Math.max(...X)] }; });
     const N = cs.map((c) => (c.X.length > 2 ? grow(c, outward(c, cs), s) : c)), D = ['X', 'Y'].map((k) => { let z = 0; return N.flatMap((c) => c[k]).map((q) => { const e = q - z; z = q; return e; }); });
     flags.forEach((f, i) => { let h = f & 0x41; D.forEach((A, k) => { const e = A[i]; if (!e) h |= 16 << k; else if (e > -256 && e < 256) h |= (2 << k) | (e > 0 ? 16 << k : 0); }); out[p++] = h; });
@@ -60,8 +63,8 @@ export function bolden(b, k = 1, h = 1, gaps = {}) { // Uint8Array -> Uint8Array
     p = (p + 3) & ~3;
   }
   lv.setUint32(4 * glyphs, p);
-  const gid = glyphOf((o) => v.getUint16(o), T.cmap.o + v.getUint32(T.cmap.o + 8)), em = v.getUint16(T.head.o + 18);
-  for (const [c, x] of Object.entries(gaps)) { const o = 4 * gid(c.charCodeAt(0)), a = sv.getUint16(o); if (a >= 0.3 * em) sv.setUint16(o, a + Math.round(x * em)); } // the narrower ones are pause marks, over the word before
+  const em = v.getUint16(T.head.o + 18);
+  for (const [g, [x, wide]] of Object.entries(size)) { const a = sv.getUint16(4 * g); sv.setUint16(4 * g, Math.round(a * wide + (a >= 0.3 * em && x * em))); } // the narrower ones are pause marks, over the word before
   const N = { glyf: out.subarray(0, p), loca, hmtx: side }, all = Object.entries(T).map(([k, t]) => [t.r, N[k] || b.slice(t.o, t.o + t.n), k]); // the file again, table by table
   const file = new Uint8Array(all.reduce((a, [, d]) => a + ((d.length + 3) & ~3), 12 + 16 * count)), fv = new DataView(file.buffer); file.set(b.subarray(0, 12 + 16 * count));
   let z = 12 + 16 * count;
@@ -69,10 +72,10 @@ export function bolden(b, k = 1, h = 1, gaps = {}) { // Uint8Array -> Uint8Array
   return file;
 }
 
-// The style of the mushaf pages: the letters a little taller and as bold as page 6's (scripts/weight.py), the words of page n set apart (scripts/spread.py).
+// The style of the mushaf pages: the letters a little taller and as bold as page 6's (scripts/weight.py), the same size on every line (scripts/letter-size.py), the words of page n set apart (scripts/spread.py).
 export const restyle = (b, n, Q) => {
-  const gaps = {}; Q.v1[n - 1].forEach((l, i) => Array.isArray(l) && l.forEach(([, t]) => [...t].slice(1).forEach((c) => { gaps[c] = Q.g1[n - 1][i]; })));
-  return bolden(b, Q.k1[n - 1] / 100, 1.1, gaps);
+  const fit = {}; Q.v1[n - 1].forEach((l, i) => Array.isArray(l) && l.forEach(([, t]) => [...t].forEach((c, j) => { fit[c] = [j && Q.g1[n - 1][i], Q.x1[n - 1][i], Q.z1[n - 1][i]]; })));
+  return bolden(b, Q.k1[n - 1] / 100, 1.1, fit);
 };
 
 // Tajweed colors: a font out of bolden with some of its letters painted. words: quran.json's c1, made once from the QCF V4 Tajweed fonts and checked

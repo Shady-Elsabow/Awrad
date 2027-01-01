@@ -1,12 +1,12 @@
 # The page fonts are not equally bold: finds how much to thicken (or thin) each, so that all are as light as page 6's. Writes quran.json's k1 (bolden's k, in 1/100).
-# Usage: python3 scripts/weight.py   (needs data-raw/v1fonts, node, pillow, scipy), then node scripts/page1-font.mjs and a new font folder in mushaf-fonts.js
+# Run after spread.py (see letter-size.py): python3 scripts/weight.py   (needs data-raw/v1fonts, node, pillow, scipy), then node scripts/page1-font.mjs and a new font folder in mushaf-fonts.js
 import json, os, subprocess, tempfile
 import numpy as np
 from concurrent.futures import ProcessPoolExecutor
 from PIL import Image, ImageDraw, ImageFont
 from scipy.ndimage import gaussian_filter
 Q, D, EM = json.load(open('quran.json')), tempfile.mkdtemp(), 160
-JS = "const fs=await import('fs'),{bolden}=await import(process.cwd()+'/bold-font.js'),k=JSON.parse(fs.readFileSync(process.argv[1]+'/k.json'));for(let n=+process.argv[2];n<=604;n+=4)fs.writeFileSync(`${process.argv[1]}/${n}.ttf`,bolden(new Uint8Array(fs.readFileSync(`data-raw/v1fonts/p${n}.ttf`)),k[n-1]/100,1.1))"
+JS = "const fs=await import('fs'),{restyle}=await import(process.cwd()+'/bold-font.js'),Q={...JSON.parse(fs.readFileSync('quran.json')),k1:JSON.parse(fs.readFileSync(process.argv[1]+'/k.json'))};for(let n=+process.argv[2];n<=604;n+=4)fs.writeFileSync(`${process.argv[1]}/${n}.ttf`,restyle(new Uint8Array(fs.readFileSync(`data-raw/v1fonts/p${n}.ttf`)),n,Q))"
 def weight(n): # the mean width of its strokes, in em: 2 x area / outline
     F, area, edge = ImageFont.truetype(f'{D}/{n}.ttf', EM), 0, 0
     words = [c for l in Q['v1'][n - 1] if isinstance(l, list) for x in l for c in x[1] if F.getlength(c) > 0.4 * EM]
