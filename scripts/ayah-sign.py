@@ -18,3 +18,7 @@ open('/tmp/ayah-sign.svg', 'w').write(f'<svg xmlns="http://www.w3.org/2000/svg" 
 subprocess.run(['node', '-e', f"""const {{ chromium }} = require('playwright'); (async () => {{ const b = await chromium.launch(); const p = await b.newPage({{ viewport: {{ width: {(x1 - x0) // 10}, height: {(y1 - y0) // 10} }} }});
 await p.goto('file:///tmp/ayah-sign.svg');
 await p.screenshot({{ path: 'assets/ayah-sign.png', omitBackground: true }}); await b.close(); }})();"""], check=True)
+# assets/ayah-sign-fill.png: all of it inside its outline, for the color behind the number
+from PIL import Image, ImageChops, ImageDraw
+a = Image.open('assets/ayah-sign.png').getchannel('A'); m = Image.new('L', (a.width + 2, a.height + 2)); m.paste(a.point(lambda x: 255 * (x > 90)), (1, 1)); ImageDraw.floodfill(m, (0, 0), 128)
+fill = Image.new('RGBA', a.size, 'white'); fill.putalpha(ImageChops.lighter(a, m.crop((1, 1, a.width + 1, a.height + 1)).point(lambda x: 255 * (x != 128)))); fill.save('assets/ayah-sign-fill.png', optimize=True)

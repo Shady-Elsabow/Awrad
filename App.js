@@ -56,7 +56,6 @@ const TextInput = (p) => <RNTextInput maxFontSizeMultiplier={1.25} {...p} />;
 const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
 
 // Normal mode: the 15 lines of the Madina mushaf, each line stretched to the full width.
-const median = (xs) => { const v = xs.filter(Boolean).sort((p, q) => p - q); return v[v.length >> 1]; };
 // Full-page mode: the 15 lines of the Madina mushaf, drawn with the page's own font (downloaded on first use, then kept).
 // Until the font is there (or when it cannot be fetched) the page falls back to the large-text view.
 // The name of a surah where it starts, in a frame with ornaments like the mushaf's. h: the frame's height.
@@ -104,15 +103,15 @@ const SurahName = ({ s, h }) => { // h: the height of the line it takes in the p
   );
 };
 // The ayah sign, in the place of the font's own (w em wide, the sign x em right of its middle: scripts/spread.py): its shape (the QCF V2 sign without its number,
-// scripts/ayah-sign.py) in green, the number in black. SIGN em wide, 1.15 em tall (em: f); an inline view sits on the line.
+// scripts/ayah-sign.py) in green, light green inside, the number in black. SIGN em wide, 1.15 em tall (em: f); an inline view sits on the line.
 const HALF = [0.08, 0.08, 0.18, 0.23, 0.14, 0.17, 0.2, 0.22, 0.22, 0.17]; // half the width of each digit's ink, in em
-const SIGN = 0.926, SIGN_PIC = require('./assets/ayah-sign.png');
-const Sign = ({ a, w, x, fs, f, d = a > 99 ? 0.5 : a > 9 ? 0.66 : 0.8 }) => ( // d: the number's size; its digits drawn close together
+const SIGN = 0.926, SIGN_PIC = require('./assets/ayah-sign.png'), SIGN_FILL = require('./assets/ayah-sign-fill.png');
+const Sign = ({ a, w, x, fs, f, d = a > 99 ? 0.44 : a > 9 ? 0.54 : 0.62 }) => ( // d: the number's size; its digits drawn close together
   <View style={{ width: w * fs, height: 1.15 * f, alignItems: 'center', transform: [{ translateX: x * fs }, { translateY: 0.575 * f - 0.29 * fs }] }}>
-    <Image source={SIGN_PIC} resizeMode="stretch" style={{ width: SIGN * f, height: 1.15 * f, tintColor: C.accent }} />
+    {[[SIGN_FILL, C.sign], [SIGN_PIC, C.accent]].map(([pic, tintColor]) => <Image key={pic} source={pic} resizeMode="stretch" style={{ position: 'absolute', width: SIGN * f, height: 1.15 * f, tintColor }} />)}
     <View pointerEvents="none" style={{ position: 'absolute', top: -0.45 * f, bottom: -0.45 * f, left: -f, right: -f, alignItems: 'center', justifyContent: 'center' }}>{/* larger than the sign: the number never wraps, nor is it cut off (Android makes a text no taller than the view it is in); a tap beside the sign goes to the word there */}
       <View style={{ flexDirection: 'row', direction: 'ltr', transform: [{ translateX: ((HALF[a.toString()[0]] - HALF[a % 10]) / 2) * d * f }, { translateY: (0.02 - 0.366 * d) * f }] }}>{/* the ink of the number (its digits stand 0.366 em below the middle of their line) in the middle of the opening. One digit per box, wider than it, the boxes over each other: close together, the same on every phone */}
-        {ar(a).split('').map((c, x) => <Text key={x} allowFontScaling={false} style={{ width: 0.7 * d * f, marginHorizontal: -0.15 * d * f, textAlign: 'center', fontFamily: F, fontWeight: 'bold', fontSize: d * f, lineHeight: 2.45 * d * f, color: C.text, includeFontPadding: false }}>{c}</Text>)}
+        {ar(a).split('').map((c, x) => <Text key={x} allowFontScaling={false} style={{ width: 0.7 * d * f, marginHorizontal: -0.15 * d * f, textAlign: 'center', fontFamily: F, fontSize: d * f, lineHeight: 2.45 * d * f, color: C.text, includeFontPadding: false }}>{c}</Text>)}
       </View>
     </View>
   </View>);
@@ -132,7 +131,7 @@ function MushafLines({ n, lines: flow, cur, onAyah, onShare, shot, onDrawn }) { 
   }, [round, want]);
   const first = n <= 2; // pages 1-2: short centered lines
   const widths = Q.w1[n - 1], avail = box ? box.w * 0.95 : 0;
-  const base = box ? Math.min(avail / (first ? 15 : median(widths)), (first ? (0.7 * win.height * box.w) / win.width : box.h) / 15 / 1.45) : 0; // the lines fill the width, unless they would be less than 1.45 em apart (as in print); a rare longer line shrinks a little
+  const base = box ? Math.min(avail / 15, (first ? (0.7 * win.height * box.w) / win.width : box.h) / 15 / 1.45) : 0; // the lines fill the width, unless they would be less than 1.45 em apart (as in print); a rare longer line shrinks a little
   const fs = first ? base * 1.2 : base, lh = base * (first ? 1.7 : 1.4), tall = base * (first ? 2.1 : 2.25); // pages 1-2: their fonts' letters are smaller: made the same size as on the other pages, whatever room the bars leave
   const size = (i) => Math.min(fs, avail / widths[i]);
   useEffect(() => { if (ready && fs > 0) onDrawn?.(); }, [ready, fs > 0]);
@@ -623,7 +622,7 @@ function App() {
       .finally(() => { running.current = null; setQueue((q) => (ok ? q.filter((x) => x !== f) : [...q])); }); // paused: already out of the queue
   }, [queue]);
   useKeepAwake(); // the screen stays on while the app is open, as with a printed mushaf in hand
-  const wifi = Network.useNetworkState().type === Network.NetworkStateType.WIFI, auto = useRef(false), offKey = 'offline1even';
+  const wifi = Network.useNetworkState().type === Network.NetworkStateType.WIFI, auto = useRef(false), offKey = 'offline1size';
   useEffect(() => { // the whole mushaf downloads by itself on Wi-Fi, and an automatic download stops off it
     if (!loaded) return;
     if (!wifi) { if (auto.current) fcancel.current = true; return; }
@@ -1121,9 +1120,9 @@ const makeStyles = (C) => StyleSheet.create({
 // Reading colours. Neither theme uses pure black on pure white: light is a warm sepia page with near-black text,
 // dark follows Material's dark surface (#121212) with off-white text and desaturated greens.
 const THEMES = {
-  light: { bg: '#F4ECD8', text: '#212427', bar: '#2F5D45', btn: '#2F5D45', accent: '#2F5D45', title: '#234834', line: '#A3B79F', soft: '#E6E7CF', btn2: '#7A9A82', sep: '#DED6BE',
+  light: { bg: '#F4ECD8', text: '#212427', bar: '#2F5D45', btn: '#2F5D45', accent: '#2F5D45', sign: '#CDE5C6', title: '#234834', line: '#A3B79F', soft: '#E6E7CF', btn2: '#7A9A82', sep: '#DED6BE',
     on: '#FFFFFF', onAccent: '#FFFFFF', field: '#FBF7EC', hl: '#CFE1E8', red: '#B3261E', redSoft: '#F3DDD3', barA: 'rgba(47,93,69,0.85)', dim: 'rgba(0,0,0,0.4)' },
-  dark: { bg: '#121212', text: '#E0E0E0', bar: '#1F3529', btn: '#2F5D45', accent: '#8FBF9F', title: '#A9D1B5', line: '#3E5446', soft: '#1B2620', btn2: '#2A3A31', sep: '#2A2A2A',
+  dark: { bg: '#121212', text: '#E0E0E0', bar: '#1F3529', btn: '#2F5D45', accent: '#8FBF9F', sign: '#23402F', title: '#A9D1B5', line: '#3E5446', soft: '#1B2620', btn2: '#2A3A31', sep: '#2A2A2A',
     on: '#E0E0E0', onAccent: '#121212', field: '#1E1E1E', hl: '#264653', red: '#E5857D', redSoft: '#3A2422', barA: 'rgba(47,93,69,0.9)', dim: 'rgba(0,0,0,0.6)' },
 };
 let C = THEMES.light, st = makeStyles(C); // current theme; swapped by applyTheme() before the app renders
