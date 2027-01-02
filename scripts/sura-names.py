@@ -9,7 +9,10 @@ import numpy as np
 from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
 FONT = 'assets/fonts/sura_names.ttf'
-f = TTFont(FONT); cmap, hmtx = f.getBestCmap(), f['hmtx']; pf = ImageFont.truetype(FONT, 400)
+f = TTFont(FONT); cmap, hmtx = f.getBestCmap(), f['hmtx']
+for g in map(f.getGlyphName, range(len(f.getGlyphOrder()))):  # a name drawn wider than its place («يوسف») is cut off on Android: widened to hold it
+    if getattr(f['glyf'][g], 'xMax', 0) > hmtx[g][0]: hmtx[g] = (f['glyf'][g].xMax + 11, hmtx[g][1]); f.save(FONT)
+pf = ImageFont.truetype(FONT, 400)
 def stroke(c):
     im = Image.new('L', (1400, 700), 0); ImageDraw.Draw(im).text((50, 50), chr(c), font=pf, fill=255); a = np.array(im) > 127
     edge = a & ~(np.roll(a, 1, 0) & np.roll(a, -1, 0) & np.roll(a, 1, 1) & np.roll(a, -1, 1))

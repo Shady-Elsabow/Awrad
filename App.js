@@ -68,7 +68,7 @@ const whole = (x) => x.replace(/ /g, '\u00a0') + '\u00a0'; // Android may give a
 const PageHead = ({ n }) => {
   const [w, setW] = useState(0);
   const a = ALL[START[n - 1]], q = Q.qs.filter((k) => k <= START[n - 1]).length, H = w / 10, part = ['', 'ربع', 'نصف', 'ثلاثة أرباع'][(q - 1) % 4];
-  const t = (x) => <Text allowFontScaling={false} style={{ fontFamily: F, fontSize: H * 0.31, lineHeight: H * 0.51, color: C.title, textAlign: 'center', transform: [{ translateY: -H * 0.09 }] }}>{whole(x)}</Text>; // Amiri sits low in its line
+  const t = (x) => <Text allowFontScaling={false} style={{ fontFamily: F, fontSize: H * 0.31, lineHeight: H * 0.8, color: C.title, textAlign: 'center', transform: [{ translateY: -H * 0.09 }] }}>{whole(x)}</Text>; // Amiri sits low in its line; a lower line would cut off the tails of ج ع on Android
   return (
     <ImageBackground source={C === THEMES.dark ? HEAD.dark : HEAD.light} resizeMode="stretch" imageStyle={{ width: '100%' }} onLayout={(e) => setW(e.nativeEvent.layout.width)}
       style={{ alignSelf: 'center', width: '96%', height: H || 1, marginBottom: H * 0.44 }}>{/* no padding here: Android sizes the picture to the padded width */}
